@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conflict — Hybrid P2P Comms, VTT & Virtual LAN</title>
+    <style>
+        :root {
+            --bg-base: #050807;
+            --panel-bg: rgba(11, 19, 16, 0.88);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-main: #10b981;
+            --accent-glow: rgba(16, 185, 129, 0.25);
+            --accent-alert: #f43f5e;
+            --border-color: rgba(22, 48, 36, 0.85);
+            --input-bg: rgba(7, 13, 10, 0.92);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            background-image: 
+                radial-gradient(circle at 15% 15%, var(--accent-glow), transparent 38%),
+                radial-gradient(circle at 85% 85%, rgba(56, 189, 248, 0.08), transparent 40%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            overflow-x: hidden;
+        }
+
+        .hub-wrapper {
+            width: 100%;
+            max-width: 920px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .hub-header {
+            background: var(--panel-bg);
+            backdrop-filter: blur(18px) saturate(140%);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 16px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .brand-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-logo {
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            background: var(--accent-glow);
+            border: 1px solid var(--accent-main);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: 900;
+            color: var(--accent-main);
+            box-shadow: 0 0 18px var(--accent-glow);
+        }
+
+        .brand-title h1 {
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .brand-title span {
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+
+        .profile-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex: 1;
+            justify-content: flex-end;
+            min-width: 280px;
+        }
+
+        .avatar-picker {
+            position: relative;
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .avatar-picker img {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid var(--accent-main);
+            box-shadow: 0 0 12px var(--accent-glow);
+            transition: transform 0.15s ease;
+        }
+
+        .avatar-picker:hover img {
+            transform: scale(1.06);
+        }
+
+        .avatar-picker .edit-badge {
+            position: absolute;
+            bottom: -2px;
+            right: -2px;
+            background: var(--accent-main);
+            color: #000;
+            font-size: 10px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            border: 2px solid var(--bg-base);
+        }
+
+        .hub-input {
+            background: var(--input-bg);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px 13px;
+            font-size: 13.5px;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            user-select: text;
+        }
+
+        .hub-input:focus {
+            border-color: var(--accent-main);
+            box-shadow: 0 0 0 2px var(--accent-glow);
+        }
+
+        .hub-input.input-error {
+            border-color: var(--accent-alert) !important;
+            box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.35) !important;
+        }
+
+        .hub-grid {
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 18px;
+        }
+
+        @media (max-width: 760px) {
+            .hub-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .hub-card {
+            background: var(--panel-bg);
+            backdrop-filter: blur(18px) saturate(140%);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .card-header {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 12px;
+        }
+
+        .card-header h2 {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--accent-main);
+            font-weight: 800;
+        }
+
+        .card-header p {
+            font-size: 12px;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        .action-box {
+            background: rgba(0, 0, 0, 0.28);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .action-box h3 {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .field-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: var(--accent-main);
+            color: #04120c;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 16px;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.12s ease, filter 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .btn-primary:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: border-color 0.15s ease, color 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--accent-main);
+            color: var(--accent-main);
+        }
+
+        .saved-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 310px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .saved-list::-webkit-scrollbar { width: 5px; }
+        .saved-list::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 6px; }
+
+        .net-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(0, 0, 0, 0.32);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 11px 14px;
+            cursor: pointer;
+            transition: border-color 0.15s ease, transform 0.12s ease;
+        }
+
+        .net-item:hover {
+            border-color: var(--accent-main);
+            transform: translateX(2px);
+        }
+
+        .net-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            overflow: hidden;
+        }
+
+        .net-name {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .net-code {
+            font-size: 11px;
+            font-family: monospace;
+            color: var(--accent-main);
+        }
+
+        .net-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .del-net-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-muted);
+            padding: 5px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .del-net-btn:hover {
+            color: var(--accent-alert);
+            border-color: var(--accent-alert);
+        }
+
+        .hint-pill {
+            font-size: 11px;
+            color: var(--text-muted);
+            background: rgba(16, 185, 129, 0.08);
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+            border-radius: 8px;
+            line-height: 1.4;
+        }
+
+        /* Interactive Avatar Cropper Modal */
+        #crop-modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.78);
+            backdrop-filter: blur(8px);
+            z-index: 99998;
+            display: none;
+        }
+
+        #crop-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 22px;
+            z-index: 99999;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            width: 320px;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+        }
+
+        #crop-viewport {
+            width: 220px;
+            height: 220px;
+            border-radius: 50%;
+            overflow: hidden;
+            position: relative;
+            border: 3px solid var(--accent-main);
+            background: #000;
+            cursor: grab;
+            box-shadow: 0 0 24px var(--accent-glow);
+        }
+
+        #crop-image-target {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform-origin: center center;
+            pointer-events: none;
+            user-select: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="hub-wrapper">
+    <header class="hub-header">
+        <div class="brand-box">
+            <div class="brand-logo">⚔️</div>
+            <div class="brand-title">
+                <h1>Conflict</h1>
+                <span id="i18n-subtitle">P2P Studio Voice • Virtual LAN • Tabletop VTT</span>
+            </div>
+        </div>
+
+        <div class="profile-bar">
+            <div class="avatar-picker" id="avatar-trigger" title="Click to Change & Crop Avatar">
+                <img id="hub-avatar-img" src="./Banaya.png" alt="Avatar" onerror="this.src='./Banaya.png'">
+                <span class="edit-badge">✎</span>
+                <input type="file" id="hub-avatar-input" accept="image/*" style="display:none;">
+            </div>
+            <input type="text" id="hub-username" class="hub-input" placeholder="Your Display Name..." style="width: 195px; font-weight: 600;">
+            <select id="hub-lang-select" class="hub-input" style="padding: 9px 10px; font-size: 12.5px; cursor: pointer;">
+                <option value="en">🇺🇸 English</option>
+                <option value="pt">🇧🇷 Português</option>
+                <option value="es">🇪🇸 Español</option>
+            </select>
+        </div>
+    </header>
+
+    <div class="hub-grid">
+        <div class="hub-card">
+            <div class="card-header">
+                <h2 id="i18n-connect-title">⚡ Connect to a Network</h2>
+                <p id="i18n-connect-desc">Paste a friend's invite or create a new room in one click.</p>
+            </div>
+
+            <!-- 1. Join Existing Network -->
+            <div class="action-box">
+                <h3>
+                    <span id="i18n-join-heading">🔑 Join Existing Network</span>
+                    <button type="button" id="paste-invite-btn" class="btn-secondary">📋 Paste Invite</button>
+                </h3>
+                <input type="text" id="join-invite-input" class="hub-input" placeholder="Paste 'Party Name | CODE' or Room Code (e.g. DRAGON7)">
+                <div class="field-row">
+                    <input type="text" id="join-custom-name" class="hub-input" placeholder="Network Label (Optional)" style="flex: 1;">
+                    <button type="button" id="join-net-btn" class="btn-primary">🚀 Join Network</button>
+                </div>
+            </div>
+
+            <!-- 2. Create New Network -->
+            <div class="action-box">
+                <h3>
+                    <span id="i18n-create-heading">🌐 Create New Network</span>
+                    <button type="button" id="reroll-code-btn" class="btn-secondary" title="Generate New Code">🎲 New Code</button>
+                </h3>
+                <div class="field-row">
+                    <input type="text" id="create-net-name" class="hub-input" placeholder="Campaign / Party Name..." style="flex: 1.4;">
+                    <input type="text" id="create-net-code" class="hub-input" style="flex: 0.6; font-family: monospace; font-weight: 700; color: var(--accent-main); text-align: center; text-transform: uppercase;">
+                </div>
+                <button type="button" id="create-net-btn" class="btn-primary" style="width: 100%;">✨ Create & Launch Network</button>
+            </div>
+
+            <div class="hint-pill" id="i18n-tip">
+                💡 <strong>Tip:</strong> When a friend copies their invite inside a room (<code>Name | CODE</code>), click <strong>📋 Paste Invite</strong> and it fills automatically!
+            </div>
+        </div>
+
+        <div class="hub-card">
+            <div class="card-header">
+                <h2 id="i18n-saved-title">📂 Your Saved Networks</h2>
+                <p id="i18n-saved-desc">Click any network below to reconnect immediately.</p>
+            </div>
+
+            <div id="saved-networks-list" class="saved-list"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Interactive Avatar Cropper Modal -->
+<div id="crop-modal-overlay"></div>
+<div id="crop-modal">
+    <h3 style="font-size: 14px; color: var(--accent-main); text-transform: uppercase; letter-spacing: 0.05em;">Crop Profile Picture</h3>
+    <div id="crop-viewport">
+        <img id="crop-image-target" src="" alt="Crop Preview">
+    </div>
+    <div style="width: 100%; display: flex; align-items: center; gap: 8px;">
+        <span style="font-size: 12px; color: var(--text-muted);">🔍</span>
+        <input type="range" id="crop-zoom-slider" min="0.1" max="3" step="0.01" value="1" style="flex: 1; accent-color: var(--accent-main); cursor: pointer;">
+    </div>
+    <div style="display: flex; gap: 8px; width: 100%;">
+        <button type="button" id="cancel-crop-btn" class="btn-secondary" style="flex: 1;">Cancel</button>
+        <button type="button" id="save-crop-btn" class="btn-primary" style="flex: 1;">💾 Save Avatar</button>
+    </div>
+</div>
+
+<script>
+    // Helper to persist key-value to both localStorage AND Tauri Rust Disk Vault (awaited!)
+    async function persistItemGuaranteed(key, val) {
+        const strVal = String(val);
+        try { localStorage.setItem(key, strVal); } catch (e) {}
+        if (window.__TAURI__?.core?.invoke) {
+            try {
+                await window.__TAURI__.core.invoke('vault_save_item', { key: String(key), value: strVal });
+            } catch (e) {}
+        }
+    }
+
+    // Load saved vault items on startup WITHOUT overwriting newer in-progress clicks
+    window._isNavigatingToRoom = false;
+    (function loadVaultOnHubStart() {
+        if (!window.__TAURI__?.core?.invoke) return;
+        window.__TAURI__.core.invoke('vault_load_all').then((entries) => {
+            if (!entries || window._isNavigatingToRoom) return;
+            Object.entries(entries).forEach(([k, v]) => {
+                try { localStorage.setItem(k, v); } catch (e) {}
+            });
+            const savedName = localStorage.getItem('appUsername');
+            if (savedName) document.getElementById('hub-username').value = savedName;
+            const savedAv = localStorage.getItem('appAvatar');
+            if (savedAv) document.getElementById('hub-avatar-img').src = savedAv;
+            applySavedHubTheme();
+            renderSavedNetworks();
+        }).catch(() => {});
+    })();
+
+    // F11 Fullscreen toggle
+    window._appWindowFullscreen = true;
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'F11') {
+            e.preventDefault();
+            window._appWindowFullscreen = !window._appWindowFullscreen;
+            if (window.__TAURI__?.core?.invoke) {
+                window.__TAURI__.core.invoke('set_window_fullscreen', { fullscreen: window._appWindowFullscreen }).catch(() => {});
+            }
+        }
+    });
+
+    const HUB_I18N = {
+        en: {
+            subtitle: "P2P Studio Voice • Virtual LAN • Tabletop VTT",
+            namePlaceholder: "Your Display Name...",
+            connectTitle: "⚡ Connect to a Network",
+            connectDesc: "Paste a friend's invite or create a new room in one click.",
+            joinHeading: "🔑 Join Existing Network",
+            pasteBtn: "📋 Paste Invite",
+            joinPlaceholder: "Paste 'Party Name | CODE' or Room Code (e.g. DRAGON7)",
+            labelPlaceholder: "Network Label (Optional)",
+            joinBtn: "🚀 Join Network",
+            createHeading: "🌐 Create New Network",
+            rerollBtn: "🎲 New Code",
+            createPlaceholder: "Campaign / Party Name...",
+            createBtn: "✨ Create & Launch Network",
+            tip: "💡 <strong>Tip:</strong> When a friend copies their invite inside a room (<code>Name | CODE</code>), click <strong>📋 Paste Invite</strong> and it fills automatically!",
+            savedTitle: "📂 Your Saved Networks",
+            savedDesc: "Click any network below to reconnect immediately.",
+            emptySaved: "No saved networks yet. Join or create one on the left!",
+            enterBtn: "Enter ➔"
+        },
+        pt: {
+            subtitle: "Voz Studio P2P • LAN Virtual • Mesa VTT",
+            namePlaceholder: "Seu Nome de Exibição...",
+            connectTitle: "⚡ Conectar a uma Rede",
+            connectDesc: "Cole o convite de um amigo ou crie uma nova sala em 1 clique.",
+            joinHeading: "🔑 Entrar em uma Rede",
+            pasteBtn: "📋 Colar Convite",
+            joinPlaceholder: "Cole 'Nome da Sala | CÓDIGO' ou apenas o Código",
+            labelPlaceholder: "Nome da Rede (Opcional)",
+            joinBtn: "🚀 Entrar na Rede",
+            createHeading: "🌐 Criar Nova Rede",
+            rerollBtn: "🎲 Novo Código",
+            createPlaceholder: "Nome da Campanha / Grupo...",
+            createBtn: "✨ Criar e Abrir Rede",
+            tip: "💡 <strong>Dica:</strong> Quando um amigo copiar o convite dentro da sala (<code>Nome | CÓDIGO</code>), clique em <strong>📋 Colar Convite</strong> para preencher tudo sozinho!",
+            savedTitle: "📂 Suas Redes Salvas",
+            savedDesc: "Clique em qualquer rede abaixo para reconectar na hora.",
+            emptySaved: "Nenhuma rede salva ainda. Entre ou crie uma ao lado!",
+            enterBtn: "Entrar ➔"
+        },
+        es: {
+            subtitle: "Voz Studio P2P • LAN Virtual • Mesa VTT",
+            namePlaceholder: "Tu Nombre...",
+            connectTitle: "⚡ Conectar a una Red",
+            connectDesc: "Pega la invitación de un amigo o crea una sala en un clic.",
+            joinHeading: "🔑 Unirse a una Red",
+            pasteBtn: "📋 Pegar Invitación",
+            joinPlaceholder: "Pega 'Nombre | CÓDIGO' o solo el Código",
+            labelPlaceholder: "Nombre de la Red (Opcional)",
+            joinBtn: "🚀 Unirse a la Red",
+            createHeading: "🌐 Crear Nueva Red",
+            rerollBtn: "🎲 Nuevo Código",
+            createPlaceholder: "Nombre del Grupo / Campaña...",
+            createBtn: "✨ Crear y Entrar",
+            tip: "💡 <strong>Consejo:</strong> Cuando un amigo copie su invitación (<code>Nombre | CÓDIGO</code>), haz clic en <strong>📋 Pegar Invitación</strong> para rellenar todo.",
+            savedTitle: "📂 Tus Redes Guardadas",
+            savedDesc: "Haz clic en cualquier red para reconectar al instante.",
+            emptySaved: "Aún no hay redes guardadas. ¡Únete o crea una a la izquierda!",
+            enterBtn: "Entrar ➔"
+        }
+    };
+
+    function applySavedHubTheme() {
+        const bg = localStorage.getItem('themeBg');
+        const accent = localStorage.getItem('themeAccent');
+        const text = localStorage.getItem('themeText');
+        const root = document.documentElement;
+        if (bg) root.style.setProperty('--bg-base', bg);
+        if (accent) root.style.setProperty('--accent-main', accent);
+        if (text) root.style.setProperty('--text-main', text);
+    }
+    applySavedHubTheme();
+
+    function generateRoomCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let out = '';
+        for (let i = 0; i < 6; i++) {
+            out += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return out;
+    }
+
+    function parseInviteString(rawInput, customLabel = '') {
+        let str = String(rawInput || '').trim();
+        let label = String(customLabel || '').trim();
+        let name = '';
+        let code = '';
+
+        if (str.includes('|')) {
+            const parts = str.split('|');
+            name = label || parts[0].trim();
+            code = (parts[1] || parts[0] || '').trim().toUpperCase();
+        } else if (label.includes('|')) {
+            const parts = label.split('|');
+            name = parts[0].trim();
+            code = (str || parts[1] || '').trim().toUpperCase();
+        } else {
+            code = (str || label).toUpperCase();
+            name = label || `Network #${code}`;
+        }
+
+        code = code.replace(/[^A-Z0-9-]/g, '');
+        if (!name && code) name = `Network #${code}`;
+        return { name, code };
+    }
+
+async function saveAndEnterNetwork(name, code) {
+        const cleanCode = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+        if (!cleanCode) {
+            const inp = document.getElementById('join-invite-input');
+            if (inp) {
+                inp.classList.add('input-error');
+                inp.focus();
+                setTimeout(() => inp.classList.remove('input-error'), 1500);
+            }
+            return;
+        }
+        window._isNavigatingToRoom = true;
+        const cleanName = String(name || '').trim() || `Network #${cleanCode}`;
+
+        const nameInp = document.getElementById('hub-username');
+        const userToSave = (nameInp && nameInp.value.trim())
+            ? nameInp.value.trim()
+            : (localStorage.getItem('appUsername') || 'Adventurer');
+
+        const targetNet = { name: cleanName, code: cleanCode };
+
+        let savedNets = [];
+        try {
+            savedNets = JSON.parse(localStorage.getItem('conflict_networks') || '[]');
+            if (!Array.isArray(savedNets)) savedNets = [];
+        } catch (e) { savedNets = []; }
+
+        savedNets = savedNets.filter(n => n && n.code !== cleanCode);
+        savedNets.unshift(targetNet);
+
+        // Save synchronously to localStorage first so navigation never blocks
+        try {
+            localStorage.setItem('appUsername', userToSave);
+            localStorage.setItem('conflictActiveNetwork', JSON.stringify(targetNet));
+            localStorage.setItem('conflict_networks', JSON.stringify(savedNets.slice(0, 25)));
+        } catch (e) {}
+
+        // Fire-and-forget Vault persistence with a 150ms max timeout so it can never hang navigation
+        try {
+            await Promise.race([
+                Promise.all([
+                    persistItemGuaranteed('appUsername', userToSave),
+                    persistItemGuaranteed('conflictActiveNetwork', JSON.stringify(targetNet)),
+                    persistItemGuaranteed('conflict_networks', JSON.stringify(savedNets.slice(0, 25)))
+                ]),
+                new Promise(res => setTimeout(res, 150))
+            ]);
+        } catch (e) {}
+
+        window.location.href = 'app.html';
+    }
+    function renderSavedNetworks() {
+        const listEl = document.getElementById('saved-networks-list');
+        if (!listEl) return;
+
+        const lang = localStorage.getItem('appLanguage') || 'en';
+        const t = HUB_I18N[lang] || HUB_I18N.en;
+
+        let savedNets = [];
+        try {
+            savedNets = JSON.parse(localStorage.getItem('conflict_networks') || '[]');
+            if (!Array.isArray(savedNets)) savedNets = [];
+        } catch (e) { savedNets = []; }
+
+        try {
+            const activeNet = JSON.parse(localStorage.getItem('conflictActiveNetwork') || 'null');
+            if (activeNet && activeNet.code && !savedNets.some(n => n && n.code === activeNet.code)) {
+                savedNets.unshift(activeNet);
+                localStorage.setItem('conflict_networks', JSON.stringify(savedNets));
+            }
+        } catch (e) {}
+
+        listEl.innerHTML = '';
+        if (savedNets.length === 0) {
+            listEl.innerHTML = `<div style="color:var(--text-muted); font-size:12.5px; text-align:center; padding:32px 12px;">${t.emptySaved}</div>`;
+            return;
+        }
+
+        savedNets.forEach((net, idx) => {
+            if (!net || !net.code) return;
+            const item = document.createElement('div');
+            item.className = 'net-item';
+            item.innerHTML = `
+                <div class="net-meta">
+                    <div class="net-name">🌐 ${net.name || ('Network #' + net.code)}</div>
+                    <div class="net-code">CODE: ${net.code}</div>
+                </div>
+                <div class="net-actions">
+                    <span class="btn-secondary" style="border-color:var(--accent-main); color:var(--accent-main);">${t.enterBtn}</span>
+                    <button type="button" class="del-net-btn" title="Remove Network">✕</button>
+                </div>
+            `;
+
+            item.addEventListener('click', async (e) => {
+                if (e.target.closest('.del-net-btn')) {
+                    e.stopPropagation();
+                    savedNets.splice(idx, 1);
+                    await persistItemGuaranteed('conflict_networks', JSON.stringify(savedNets));
+                    renderSavedNetworks();
+                    return;
+                }
+                await saveAndEnterNetwork(net.name, net.code);
+            });
+
+            listEl.appendChild(item);
+        });
+    }
+
+    function applyHubLang(langCode) {
+        const code = HUB_I18N[langCode] ? langCode : 'en';
+        persistItemGuaranteed('appLanguage', code);
+        const t = HUB_I18N[code];
+
+        document.getElementById('i18n-subtitle').textContent = t.subtitle;
+        document.getElementById('hub-username').placeholder = t.namePlaceholder;
+        document.getElementById('i18n-connect-title').textContent = t.connectTitle;
+        document.getElementById('i18n-connect-desc').textContent = t.connectDesc;
+        document.getElementById('i18n-join-heading').textContent = t.joinHeading;
+        document.getElementById('paste-invite-btn').textContent = t.pasteBtn;
+        document.getElementById('join-invite-input').placeholder = t.joinPlaceholder;
+        document.getElementById('join-custom-name').placeholder = t.labelPlaceholder;
+        document.getElementById('join-net-btn').textContent = t.joinBtn;
+        document.getElementById('i18n-create-heading').textContent = t.createHeading;
+        document.getElementById('reroll-code-btn').textContent = t.rerollBtn;
+        document.getElementById('create-net-name').placeholder = t.createPlaceholder;
+        document.getElementById('create-net-btn').textContent = t.createBtn;
+        document.getElementById('i18n-tip').innerHTML = t.tip;
+        document.getElementById('i18n-saved-title').textContent = t.savedTitle;
+        document.getElementById('i18n-saved-desc').textContent = t.savedDesc;
+
+        renderSavedNetworks();
+    }
+
+    // ==========================================
+    // INTERACTIVE AVATAR CROPPER (Drag + Zoom + High-Res 256x256 WebP)
+    // ==========================================
+    let rawUploadedImage = null;
+    let cropScale = 1;
+    let imgX = 0;
+    let imgY = 0;
+    let isDraggingImg = false;
+    let startX = 0;
+    let startY = 0;
+
+    function updateCropTransform() {
+        const targetImg = document.getElementById('crop-image-target');
+        if (targetImg) {
+            targetImg.style.transform = `translate(${imgX}px, ${imgY}px) scale(${cropScale})`;
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const savedName = localStorage.getItem('appUsername') || '';
+        const savedAvatar = localStorage.getItem('appAvatar') || './Banaya.png';
+        const savedLang = localStorage.getItem('appLanguage') || 'en';
+
+        const nameInput = document.getElementById('hub-username');
+        if (nameInput) {
+            nameInput.value = savedName;
+            nameInput.addEventListener('input', (e) => {
+                persistItemGuaranteed('appUsername', e.target.value.trim());
+            });
+        }
+
+        const avatarImg = document.getElementById('hub-avatar-img');
+        if (avatarImg) avatarImg.src = savedAvatar;
+
+        const avatarTrigger = document.getElementById('avatar-trigger');
+        const avatarInput = document.getElementById('hub-avatar-input');
+        const cropOverlay = document.getElementById('crop-modal-overlay');
+        const cropModal = document.getElementById('crop-modal');
+        const targetImg = document.getElementById('crop-image-target');
+        const zoomSlider = document.getElementById('crop-zoom-slider');
+        const viewport = document.getElementById('crop-viewport');
+
+        avatarTrigger?.addEventListener('click', () => {
+            avatarInput.value = '';
+            avatarInput.click();
+        });
+
+        avatarInput?.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                rawUploadedImage = ev.target.result;
+                targetImg.src = rawUploadedImage;
+                targetImg.onload = () => {
+                    const minDim = Math.min(targetImg.naturalWidth || 220, targetImg.naturalHeight || 220);
+                    cropScale = 220 / minDim;
+                    zoomSlider.min = Math.min(0.05, cropScale / 3);
+                    zoomSlider.max = Math.max(4, cropScale * 4);
+                    zoomSlider.value = cropScale;
+
+                    imgX = (220 - targetImg.naturalWidth) / 2;
+                    imgY = (220 - targetImg.naturalHeight) / 2;
+                    updateCropTransform();
+
+                    cropOverlay.style.display = 'block';
+                    cropModal.style.display = 'flex';
+                };
+            };
+            reader.readAsDataURL(file);
+        });
+
+        viewport?.addEventListener('mousedown', (e) => {
+            isDraggingImg = true;
+            startX = e.clientX - imgX;
+            startY = e.clientY - imgY;
+            viewport.style.cursor = 'grabbing';
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDraggingImg) return;
+            imgX = e.clientX - startX;
+            imgY = e.clientY - startY;
+            updateCropTransform();
+        });
+
+        document.addEventListener('mouseup', () => {
+            isDraggingImg = false;
+            if (viewport) viewport.style.cursor = 'grab';
+        });
+
+        cropModal?.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const step = 0.05;
+            if (e.deltaY < 0) cropScale = Math.min(parseFloat(zoomSlider.max), cropScale + step);
+            else cropScale = Math.max(parseFloat(zoomSlider.min), cropScale - step);
+            zoomSlider.value = cropScale;
+            updateCropTransform();
+        }, { passive: false });
+
+        zoomSlider?.addEventListener('input', (e) => {
+            cropScale = parseFloat(e.target.value);
+            updateCropTransform();
+        });
+
+        document.getElementById('cancel-crop-btn')?.addEventListener('click', () => {
+            cropOverlay.style.display = 'none';
+            cropModal.style.display = 'none';
+        });
+
+        document.getElementById('save-crop-btn')?.addEventListener('click', () => {
+            const OUT_SIZE = 256;
+            const ratio = OUT_SIZE / 220;
+            const canvas = document.createElement('canvas');
+            canvas.width = OUT_SIZE;
+            canvas.height = OUT_SIZE;
+            const ctx = canvas.getContext('2d');
+
+            const img = new Image();
+            img.onload = async () => {
+                ctx.clearRect(0, 0, OUT_SIZE, OUT_SIZE);
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(OUT_SIZE / 2, OUT_SIZE / 2, OUT_SIZE / 2, 0, Math.PI * 2);
+                ctx.clip();
+
+                const w = targetImg.naturalWidth;
+                const h = targetImg.naturalHeight;
+                const drawX = (110 - (w * cropScale) / 2 + (imgX - (220 - w) / 2)) * ratio;
+                const drawY = (110 - (h * cropScale) / 2 + (imgY - (220 - h) / 2)) * ratio;
+
+                ctx.drawImage(img, drawX, drawY, w * cropScale * ratio, h * cropScale * ratio);
+                ctx.restore();
+
+                const crispWebp = canvas.toDataURL('image/webp', 0.90);
+                await persistItemGuaranteed('appAvatar', crispWebp);
+                if (avatarImg) avatarImg.src = crispWebp;
+
+                cropOverlay.style.display = 'none';
+                cropModal.style.display = 'none';
+            };
+            img.src = rawUploadedImage;
+        });
+
+        const langSelect = document.getElementById('hub-lang-select');
+        if (langSelect) {
+            langSelect.value = HUB_I18N[savedLang] ? savedLang : 'en';
+            langSelect.addEventListener('change', (e) => applyHubLang(e.target.value));
+        }
+
+        const createCodeEl = document.getElementById('create-net-code');
+        if (createCodeEl) createCodeEl.value = generateRoomCode();
+
+        document.getElementById('reroll-code-btn')?.addEventListener('click', () => {
+            if (createCodeEl) createCodeEl.value = generateRoomCode();
+        });
+
+        const joinInviteEl = document.getElementById('join-invite-input');
+        const joinLabelEl = document.getElementById('join-custom-name');
+
+        const handleSmartInviteParse = (rawText) => {
+            if (!rawText) return;
+            if (rawText.includes('|')) {
+                const [pName, pCode] = rawText.split('|');
+                if (joinInviteEl) joinInviteEl.value = (pCode || '').trim().toUpperCase();
+                if (joinLabelEl && pName) joinLabelEl.value = pName.trim();
+            } else {
+                if (joinInviteEl) joinInviteEl.value = rawText.trim();
+            }
+        };
+
+        document.getElementById('paste-invite-btn')?.addEventListener('click', async () => {
+            try {
+                const clip = await navigator.clipboard.readText();
+                handleSmartInviteParse(clip);
+            } catch (e) {
+                joinInviteEl?.focus();
+            }
+        });
+
+        joinInviteEl?.addEventListener('input', (e) => {
+            if (e.target.value.includes('|')) {
+                handleSmartInviteParse(e.target.value);
+            }
+        });
+
+        joinInviteEl?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') document.getElementById('join-net-btn')?.click();
+        });
+
+        joinLabelEl?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') document.getElementById('join-net-btn')?.click();
+        });
+
+        document.getElementById('join-net-btn')?.addEventListener('click', async () => {
+            const parsed = parseInviteString(joinInviteEl?.value, joinLabelEl?.value);
+            await saveAndEnterNetwork(parsed.name, parsed.code);
+        });
+
+        document.getElementById('create-net-btn')?.addEventListener('click', async () => {
+            const cName = document.getElementById('create-net-name')?.value.trim();
+            const cCode = createCodeEl?.value || generateRoomCode();
+            await saveAndEnterNetwork(cName || `Party #${cCode}`, cCode);
+        });
+
+        document.getElementById('create-net-name')?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') document.getElementById('create-net-btn')?.click();
+        });
+
+        applyHubLang(savedLang);
+    });
+</script>
+</body>
+</html>

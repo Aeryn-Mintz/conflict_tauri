@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Conflict HUD</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+        width: 100vw;
+        height: 100vh;
+        background: transparent !important;
+        overflow: hidden;
+        font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+        color: #f8fafc;
+    }
+    #hud-root {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 12px;
+    }
+    .hud-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(4, 8, 6, 0.78);
+        border: 1px solid rgba(16, 185, 129, 0.45);
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 800;
+        color: #10b981;
+        width: fit-content;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    }
+    #hud-speakers {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+    .speaker-pill {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(6, 14, 10, 0.82);
+        border-left: 3px solid #10b981;
+        border-radius: 6px;
+        padding: 5px 10px;
+        width: fit-content;
+        min-width: 140px;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+        transition: all 0.12s ease;
+    }
+    .speaker-pill.speaking {
+        border-left-color: #34d399;
+        background: rgba(16, 185, 129, 0.22);
+        box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
+        transform: translateX(3px);
+    }
+    .speaker-pill.muted {
+        border-left-color: #ef4444;
+        opacity: 0.7;
+    }
+    .speaker-pill img {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 1.5px solid rgba(255,255,255,0.2);
+    }
+    .speaker-pill.speaking img {
+        border-color: #10b981;
+    }
+    .speaker-name {
+        font-size: 12px;
+        font-weight: 700;
+        color: #f8fafc;
+        text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+    }
+    #hud-toasts {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        margin-top: 4px;
+    }
+    .dice-toast {
+        background: rgba(12, 10, 8, 0.88);
+        border: 1px solid #fbbf24;
+        border-radius: 6px;
+        padding: 6px 10px;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #fef3c7;
+        width: fit-content;
+        max-width: 280px;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.65);
+    }
+</style>
+</head>
+<body>
+<div id="hud-root">
+    <div class="hud-badge">⚡ CONFLICT HUD <span style="color:#94a3b8; font-weight:normal;">(Alt+Shift+O)</span></div>
+    <div id="hud-speakers"></div>
+    <div id="hud-toasts"></div>
+</div>
+<script>
+    if (window.__TAURI__ && window.__TAURI__.event) {
+        const { listen } = window.__TAURI__.event;
+        const speakersEl = document.getElementById('hud-speakers');
+        const toastsEl = document.getElementById('hud-toasts');
+
+        listen('hud-state-update', (ev) => {
+            const { users } = ev.payload || {};
+            if (!Array.isArray(users) || !speakersEl) return;
+            speakersEl.innerHTML = '';
+            users.forEach(u => {
+                const pill = document.createElement('div');
+                pill.className = 'speaker-pill' + (u.speaking ? ' speaking' : '') + (u.muted ? ' muted' : '');
+                pill.innerHTML = `
+                    <img src="${u.avatar || './Banaya.png'}">
+                    <span class="speaker-name">${u.name} ${u.muted ? '🔇' : (u.speaking ? '🎙️' : '')}</span>
+                `;
+                speakersEl.appendChild(pill);
+            });
+        });
+
+        listen('hud-dice-toast', (ev) => {
+            const { username, text } = ev.payload || {};
+            if (!text || !toastsEl) return;
+            const toast = document.createElement('div');
+            toast.className = 'dice-toast';
+            toast.textContent = `🎲 ${username || 'Player'}: ${text.replace(/\*\*/g, '')}`;
+            toastsEl.appendChild(toast);
+            setTimeout(() => toast.remove(), 6500);
+        });
+    }
+</script>
+</body>
+</html>

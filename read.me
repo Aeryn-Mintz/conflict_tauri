@@ -1,0 +1,38 @@
+# Conflict
+
+## Tema e Escopo
+- **Para quem:** Grupos de jogadores e mestres (GMs/DMs) de RPG de mesa online que buscam comunicação de voz/vídeo de baixa latência, compartilhamento de tela a 60 FPS e Virtual Tabletop (VTT) completo em um único aplicativo leve para Desktop e Android.
+- **Qual problema resolve:** Elimina a fragmentação entre múltiplos programas (Discord, Roll20, bots de música e editores de ficha), oferecendo salas instantâneas via malha MQTT/WebRTC, captura de áudio isolada por aplicação (zero eco da chamada), supressão de ruído de teclado, tabuleiro VTT com Map Maker em grades quadradas e hexagonais, e fichas fiéis interativas (Daggerheart, D&D 5e, Call of Cthulhu 7e e Cyberpunk RED).
+- **O que não entra:** Hospedagem paga em nuvem própria de banco de dados centralizado, marketplace comercial de assets pagos, captura global de áudio do sistema operacional durante screen share (proibida por design para evitar eco de voz) e dependências Node.js com compilação C++ via `node-gyp`.
+
+**Linguagem e plataforma:** **Node.js** (JavaScript ES2022+ para toda a camada de domínio, roteamento MQTT/WebRTC, VTT, motor RPG e suíte de testes automatizados no CI), empacotado com **Tauri v2** (container nativo multiplataforma Desktop Windows e Mobile Android APK).
+
+---
+
+## Equipe (Desenvolvimento Individual)
+
+> **Cobertura dos 4 perfis (Sommerville, 2019, p. 622):** O projeto é desenvolvido individualmente por **Marcelo Parolim Dias (`@Aeryn-Mintz`)**, que acumula e cobre integralmente as quatro competências exigidas (*negociar com o cliente/usuários de RPG*, *programar*, *testar* e *documentar*) e os três papéis mínimos do Scrum:
+
+| Nome completo | GitHub | O que cobre bem | Papel no projeto | Justificativa do papel |
+|---|---|---|---|---|
+| Marcelo Parolim Dias | `@Aeryn-Mintz` | Negociar, programar, testar e documentar | **Arquiteto Técnico** | Projetou e implementou a arquitetura em camadas Node.js/Tauri v2, malha híbrida MQTT/WebRTC, pipeline DSP de áudio, captura WASAPI por PID e motor VTT/RPG. |
+| Marcelo Parolim Dias | `@Aeryn-Mintz` | Negociar com usuários, documentar requisitos | **Product Owner** | Define o escopo com jogadores reais de RPG, prioriza o backlog e valida a fidelidade das fichas (Daggerheart/D&D 5e) frente aos critérios de aceitação. |
+| Marcelo Parolim Dias | `@Aeryn-Mintz` | Testar, organizar processo e CI | **Scrum Master** | Gerencia o ciclo de sprints, controla o orçamento de créditos de IA, mantém o pipeline de CI (testes e lint) e assegura o cumprimento da Definição de Pronto. |
+
+---
+
+## Como executar localmente
+
+```bash
+# Instalar dependências Node.js
+npm install
+
+# Executar suíte de testes e linter
+npm test
+npm run lint
+
+# Iniciar ambiente de desenvolvimento Desktop (Tauri v2)
+npx tauri dev
+
+# Gerar build Android (APK ARM64)
+npx tauri android build --apk --debug --target aarch64

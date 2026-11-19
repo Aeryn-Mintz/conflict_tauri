@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conflict</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="update-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5, 10, 6, 0.9); z-index: 9999; justify-content: center; align-items: center; flex-direction: column; backdrop-filter: blur(5px);">
+        <div class="update-spinner"></div>
+        <span id="update-msg" style="color: var(--accent-main); margin-top: 15px; font-weight: bold;">Checking for updates...</span>
+        <div style="width: 300px; height: 8px; background: rgba(255,255,255,0.1); margin-top: 15px; border-radius: 4px; overflow: hidden;">
+            <div id="update-progress-bar" style="width: 0%; height: 100%; background: var(--accent-main); transition: width 0.2s ease;"></div>
+        </div>
+    </div>
+
+    <div class="conflict-app">
+        <!-- SIDEBAR: GUILD & SQUAD DOCK -->
+        <aside class="sidebar z-high">
+            <div class="brand"><img src="./conflict-logo.png" alt="Logo" class="brand-icon-img"> Conflict</div>
+            <div class="sidebar-section">
+                <h4>My Adventurer Profile</h4>
+                <div class="user-card kokonut-card" id="user-1">
+                    <div class="avatar-wrapper"><img src="./Banaya.png" id="user-avatar" class="avatar" alt="Avatar"></div>
+                    <div class="user-info">
+                        <span class="username" id="display-username">You</span>
+                        <span class="status-pill-online">● Online & Ready</span>
+                    </div>
+                </div>
+
+                <button id="settings-btn" class="outline-btn mt-3 w-full kokonut-btn" style="margin-top: 10px; width: 100%;">⚙️ User Settings</button>
+                <button id="connected-users-btn" class="outline-btn mt-2 w-full kokonut-btn" style="margin-top: 8px; width: 100%;">👥 Network Members</button>
+                <button id="leave-room-btn" class="outline-btn alert-btn mt-2 w-full kokonut-btn" style="margin-top: 8px; width: 100%; color: var(--accent-alert); border-color: var(--accent-alert);">🚪 Switch / Leave Network</button>   
+            </div>
+            <div class="sidebar-section">
+                <div class="panel-header-row"><h4>🎵 Tavern Soundboard</h4></div>
+                <input type="range" id="effectsVolumeSlider" min="0" max="1" step="0.01" value="0.8" class="kokonut-slider w-full mb-3" style="width: 100%; margin-bottom: 10px;">
+                <input type="file" id="add-sound-upload" accept="audio/*" style="display: none;">
+                <button id="add-sound-btn" class="secondary-btn w-full mb-2 kokonut-btn text-xs" style="width: 100%; font-size: 12px;">+ Add Sound (Max 5s)</button>
+                <div id="soundboard-buttons" class="button-grid"></div>
+            </div>
+        </aside>
+
+        <!-- MAIN VIEW AREA -->
+        <main class="main-content">
+            <!-- Navigation Tabs -->
+            <div class="tab-container z-high">
+                <button class="tab-btn active kokonut-tab" data-tab="main">🎬 Main Stage</button>
+                <button class="tab-btn kokonut-tab" data-tab="rpg">🗺️ RPG Tabletop</button>
+                <button id="tab-vault-btn" class="tab-btn kokonut-tab" data-tab="sheets">🛡️ Character Vault</button>
+                <button id="tab-dm-btn" class="tab-btn kokonut-tab" data-tab="dm" style="display: none; color: #fbbf24; border-color: #fbbf24;">👑 DM Screen</button>
+            </div>
+
+            <!-- FLOATING CONNECTED USERS PANEL -->
+            <section class="panel glass-panel floating-panel" id="connected-users-panel" style="display: none; top: 60px; left: 300px; width: 300px; max-height: 55vh; z-index: 200;">
+                <div class="drag-handle"><h3 id="connected-users-title" style="margin: 0; font-size: 14px;">👥 Network Members</h3><span class="grip">≡</span></div>
+                <div class="panel-content kokonut-scroll" id="connected-users-list" style="display: flex; flex-direction: column; gap: 8px; padding: 15px;"></div>
+            </section>
+
+            <!-- TAB 1: MAIN VIEW -->
+            <div id="main-view" class="content-wrapper absolute-layout">
+                <section class="panel glass-panel floating-panel" id="video-grid" style="top: 20px; left: 20px; width: 55%; height: 60vh; min-width: 400px; min-height: 350px;">
+                    <div class="drag-handle"><h3 style="margin: 0;">✨ Live Stage & Party Lounge</h3><span class="grip">≡</span></div>
+                    <div class="panel-content stage-lounge-backdrop" style="display: flex; flex-direction: column;">
+                        <div class="action-row" style="margin-bottom: 15px; display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button id="join-voice-btn" class="primary-btn kokonut-btn glow-btn">🎙️ Join Call</button>
+                            <button id="mute-mic-btn" class="secondary-btn kokonut-btn" disabled>🔇 Mute</button>
+                            <button id="toggle-cam-btn" class="secondary-btn kokonut-btn">📷 Camera</button>
+                            <button id="share-screen-btn" class="secondary-btn kokonut-btn">💻 Share Screen</button>
+                        </div>
+                        <p id="voice-status" class="status-text" style="display: none;"></p>
+                        <div id="remote-audio-container" style="display: flex; flex-grow: 1; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center;">
+                            <video id="local-cam-video" autoplay playsinline muted style="display: none; width: 100%; max-height: 100%; border-radius: 10px; object-fit: contain; background: rgba(0,0,0,0.5); transform: scaleX(-1);"></video>
+                            <video id="local-screen-video" autoplay playsinline muted style="display: none; width: 100%; max-height: 100%; border-radius: 10px; object-fit: contain; background: rgba(0,0,0,0.5);"></video>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- MEDIA PLAYER -->
+                <section class="panel glass-panel floating-panel" id="drag-media" style="top: 40px; right: 30px; width: 380px;">
+                    <div class="drag-handle"><h3>🎶 Bard's Jukebox (Synced Media)</h3><span class="grip">≡</span></div>
+                    <div class="panel-content">
+                        <div style="display: flex; gap: 8px; margin-bottom: 10px; align-items: center;">
+                            <button id="yt-playpause-btn" class="icon-btn kokonut-btn" title="Play/Pause">⏯️</button>
+                            <button id="yt-skip-btn" class="icon-btn kokonut-btn" title="Skip Video">⏭️</button>
+                            <button id="toggle-queue-btn" class="icon-btn kokonut-btn" title="Open Queue">📜 Queue</button>
+                            <button id="toggle-yt-view" class="icon-btn kokonut-btn" title="Hide/Show Video">👁️</button>
+                            
+                            <div style="display: flex; align-items: center; gap: 5px; margin-left: auto; background: rgba(0,0,0,0.35); padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+                                <span style="font-size: 14px;">🔊</span>
+                                <input type="range" id="yt-volume-slider" class="kokonut-slider" min="0" max="100" value="100" style="width: 70px;" title="YouTube Volume">
+                            </div>
+                        </div>
+                        
+                        <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                            <input type="text" id="yt-url-input" class="kokonut-input" placeholder="Paste YouTube Link..." style="flex-grow: 1;">
+                            <button id="yt-play-btn" class="primary-btn kokonut-btn glow-btn" title="Play Now">▶️ Play</button>
+                            <button id="yt-queue-add-btn" class="secondary-btn kokonut-btn" title="Add to Queue">➕</button>
+                        </div>
+
+                        <div id="yt-wrapper" style="display: none; width: 100%; height: 215px; border-radius: 10px; overflow: hidden; background: #000; border: 1px solid rgba(16, 185, 129, 0.25);">
+                            <div id="yt-iframe"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PLAYLIST QUEUE -->
+                <section class="panel glass-panel floating-panel" id="drag-yt-queue" style="display: none; top: 150px; right: 420px; width: 320px; z-index: 150;">
+                    <div class="drag-handle"><h3 style="margin: 0; font-size: 15px;">📜 Playlist Queue</h3><span class="grip">≡</span></div>
+                    <div class="panel-content">
+                        <div class="playlist-toolbar" style="display:flex; gap:5px; padding-bottom: 8px; border-bottom: 1px solid var(--border-color); margin-bottom: 10px;">
+                            <button id="save-pl-btn" class="secondary-btn kokonut-btn" onclick="window.saveYtPlaylist()" style="flex:1; font-size:11px; padding:6px;">💾 Save</button>
+                            <button id="load-pl-btn" class="secondary-btn kokonut-btn" onclick="window.loadYtPlaylist()" style="flex:1; font-size:11px; padding:6px;">📂 Load</button>
+                            <button id="restore-pl-btn" class="outline-btn kokonut-btn" onclick="window.loadRecentQueue()" style="flex:1; font-size:11px; padding:6px;">🔄 Last</button>
+                        </div>
+                        
+                        <div class="yt-queue-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <span style="font-size: 11px; color: var(--text-muted); font-weight: bold;">UP NEXT QUEUE</span>
+                            <span id="queue-count" style="font-size: 11px; color: var(--text-muted);">0 items</span>
+                        </div>
+                        
+                        <div id="yt-queue-list" class="yt-queue-list kokonut-scroll" style="max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;"></div>
+                    </div>
+                </section>
+
+                <!-- ROOM CHAT -->
+                <section class="panel glass-panel floating-panel" id="drag-chat" style="bottom: 30px; right: 30px; width: 380px; height: 410px;">
+                    <div class="drag-handle"><h3>💬 Party Chat & Dice Log</h3><span class="grip">≡</span></div>
+                    <div class="panel-content" style="display: flex; flex-direction: column; height: calc(100% - 40px);">
+                        <div id="chat-messages" class="kokonut-scroll" style="flex-grow: 1; overflow-y: auto; margin-bottom: 15px;"></div>
+                        <div id="chat-input-row" style="display: flex; gap: 8px; margin-top: auto;">
+                            <input type="text" id="chat-input" class="kokonut-input" placeholder="Message the party..." style="flex-grow: 1;">
+                            <button id="chat-send-btn" class="primary-btn kokonut-btn glow-btn">Send</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- TAB 2: RPG TABLETOP VIEW -->
+            <div id="rpg-view" class="content-wrapper" style="display: none; position: relative;">
+                <button id="expand-vtt-toolbar-btn" class="panel glass-panel secondary-btn kokonut-btn" style="display: none; position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 100; padding: 6px 16px; font-size: 12px; font-weight: bold;">🔽 Show Toolbar</button>
+                
+                <div id="vtt-main-toolbar" class="panel glass-panel z-high kokonut-toolbar" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; flex-wrap: wrap; gap: 10px; transition: transform 0.3s ease, opacity 0.3s ease;">
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                        <button id="toggle-tokens-btn" class="secondary-btn kokonut-btn">🎒 Assets</button>
+                        <div style="width: 1px; height: 20px; background: var(--border-color);"></div>
+                        <select id="rpg-system-select" class="config-select kokonut-select" style="width: 145px; padding: 4px 8px; font-size: 11px;">
+                            <option value="dnd">D&D 5e</option>
+                            <option value="daggerheart">Daggerheart</option>
+                            <option value="ordem2">Ordem Paranormal 2</option>
+                            <option value="aquelarre">Aquelarre</option>
+                            <option value="assimilacao">Assimilação RPG</option>
+                            <option value="vampire">Vampire: TM</option>
+                        </select>
+                        <button id="dm-force-system" class="outline-btn kokonut-btn" style="display: none; padding: 4px 8px; font-size: 11px; border-color: #fbbf24; color: #fbbf24;">Broadcast</button>
+                        <div style="width: 1px; height: 20px; background: var(--border-color);"></div>
+                        <div id="dynamic-dice-controls" style="display: flex; gap: 8px; align-items: center;"></div>
+                    </div>
+                    <div class="dm-tools" style="display: flex; gap: 8px; align-items: center; border-left: 1px solid var(--border-color); padding-left: 15px;">
+                        <button id="claim-dm-btn" class="outline-btn kokonut-btn dm-btn" style="border-color: #fbbf24; color: #fbbf24;">👑 Claim DM</button>
+                        <div id="dm-controls" style="display: none; gap: 8px;">
+                            <button id="restore-map-btn" class="outline-btn kokonut-btn" style="display: none;">↺ Last Map</button>
+                            <button id="map-upload-btn" class="secondary-btn kokonut-btn">🗺️ Set Map</button>
+                            <input type="file" id="map-file-input" accept="image/*" style="display: none;">
+                        </div>
+                        <button id="collapse-vtt-toolbar-btn" class="icon-btn" title="Collapse Toolbar" style="margin-left: 10px;">🔼</button>
+                    </div>
+                </div>
+
+                <div id="floating-token-panel" class="panel glass-panel floating-panel" style="display: none; left: 20px; top: 90px; width: 300px;">
+                    <div class="drag-handle"><h3 style="margin: 0; font-size: 15px;">🎒 Token & Asset Vault</h3><span class="grip">≡</span></div>
+                    <div class="panel-content">
+                        <input type="file" id="token-upload" accept="image/*" style="display: none;">
+                        <button id="add-token-btn" class="outline-btn kokonut-btn" style="width: 100%; margin-bottom: 10px;">+ Upload Token</button>
+                        <div id="token-library" class="button-grid kokonut-scroll" style="max-height: 250px; overflow-y: auto;"></div>
+                    </div>
+                </div>
+
+                <div class="canvas-container" id="tabletop-container" style="height: 60vh; position: relative; overflow: hidden;">
+                    <div id="vtt-scroll-area" style="width: 100%; height: 100%; overflow: auto; cursor: grab; position: relative;">
+                        <div id="vtt-map-layer" style="width: 2400px; height: 1600px; position: relative; background-size: contain; background-position: center; background-repeat: no-repeat;">
+                            <div class="css-grid-bg" style="width: 100%; height: 100%; z-index: 2;"></div>
+                            <canvas id="shared-canvas" style="position: absolute; top: 0; left: 0; z-index: 3;"></canvas>
+                            <div id="token-layer" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 6;"></div>
+                        </div>
+                    </div>
+                    
+                    <div id="dice-layer" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 20;"></div>
+                    
+                    <div class="canvas-tools glass-panel floating-tools" style="z-index: 25; position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px;">
+                        <button id="selector-tool" class="tool-btn active kokonut-btn" title="Selector">👆</button>
+                        <button id="pen-tool" class="tool-btn kokonut-btn" title="Draw">🖊️</button>
+                        <button id="eraser-tool" class="tool-btn kokonut-btn" title="Eraser">🧽</button>
+                        <button id="clear-canvas-btn" class="tool-btn kokonut-btn alert-text" title="Clear Canvas">🗑️</button>
+                        <input type="color" id="stroke-color" value="#10b981" class="color-dot" title="Ink Color">
+                        <input type="range" id="stroke-width" min="1" max="50" value="2" class="kokonut-slider" style="width: 80px;" title="Brush Size">
+                    </div>
+                </div>
+            </div> 
+
+            <!-- TAB 3: CHARACTER VAULT -->
+            <div id="sheets-view" class="content-wrapper" style="display: none; height: 100%; flex-direction: column; overflow: hidden;">
+                <div class="panel glass-panel" style="display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; flex-shrink: 0; flex-wrap: wrap; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <h2 id="char-vault-title" class="rpg-heading" style="margin:0;">🛡️ Character Vault</h2>      
+                        <span id="campaign-system-badge" class="kokonut-card" style="font-size: 11px; padding: 4px 12px; border-radius: 20px; border: 1px solid var(--accent-main); color: var(--accent-main); font-weight: 800;">System: D&D 5e</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <span id="sheet-save-status" style="color: var(--accent-main); font-size: 11px; font-weight: bold; opacity: 0; transition: opacity 0.3s;">✓ Auto-Saved</span>
+                        <div class="sheet-divider" style="width: 1px; height: 20px; background: var(--border-color);"></div>
+                        <button id="view-party-btn" class="outline-btn kokonut-btn" style="padding: 6px 12px; font-size: 12px; color: var(--accent-main); border-color: var(--accent-main);">👁️ Party Sheets</button>
+                        <select id="character-roster" class="config-select" style="width: 160px;"></select>
+                        <button id="new-char-btn" class="secondary-btn kokonut-btn" style="padding: 6px 12px; font-size: 12px;">+ New Character</button>
+                    </div>
+                </div>
+                
+                <div style="display: flex; gap: 15px; flex-grow: 1; overflow: hidden; margin-top: 5px;">
+                    <div class="panel glass-panel" style="width: 175px; display: flex; flex-direction: column; align-items: center; padding: 20px; flex-shrink: 0;">
+                        <h4 style="margin: 0 0 15px 0; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px;">Hero Portrait</h4>
+                        <img id="char-portrait-img" src="./Banaya.png" style="width: 124px; height: 124px; border-radius: 50%; object-fit: cover; border: 3px solid var(--accent-main); box-shadow: 0 0 20px rgba(16, 185, 129, 0.35); cursor: pointer; transition: transform 0.2s;" title="Click to upload portrait">
+                        <button id="spawn-char-token-btn" class="primary-btn kokonut-btn glow-btn" style="margin-top: 20px; width: 100%; font-size: 12px; padding: 9px;">♟️ Spawn Token</button>
+                    </div>
+                    <div id="dynamic-sheet-container" class="panel glass-panel kokonut-scroll" style="flex-grow: 1; display: flex; flex-direction: column; overflow-y: auto; padding: 20px;"></div>
+                </div>
+            </div>
+
+            <!-- TAB 4: DM SCREEN -->
+            <div id="dm-view" class="content-wrapper" style="display: none; height: 100%; flex-direction: column; overflow: hidden;">
+                <div class="panel glass-panel" style="display: flex; flex-direction: column; height: 100%; padding: 20px;">
+                    <h3 class="rpg-heading" style="color: #fbbf24; margin-top: 0; font-size: 20px;">👑 Dungeon Master's Sanctum</h3>
+                    <div style="display: flex; gap: 20px; flex-grow: 1; margin-top: 15px; overflow: hidden;">
+                        <div style="flex: 1; border-right: 1px solid var(--border-color); padding-right: 20px; display: flex; flex-direction: column;">
+                            <h4 style="color: var(--text-muted); margin-top: 0;">📜 Live Party Sheets</h4>
+                            <div id="party-list-grid" class="kokonut-scroll button-grid" style="overflow-y: auto; flex-grow: 1; display: flex; flex-direction: column; gap: 10px;">
+                                <p style="color:var(--text-muted); font-size: 13px;">No active sheets broadcast yet.</p>
+                            </div>
+                        </div>
+
+                        <div style="flex: 1; padding-left: 20px; display: flex; flex-direction: column;">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <h4 style="color: var(--text-muted); margin-top: 0;">🐉 Bestiary & NPC Stat Blocks</h4>
+                                <button id="add-npc-btn" class="secondary-btn kokonut-btn" style="padding: 5px 10px; font-size: 11px;">+ New NPC</button>
+                            </div>
+                            <div id="npc-list-grid" class="kokonut-scroll" style="overflow-y: auto; flex-grow: 1; margin-top: 15px; display: flex; flex-direction: column; gap: 10px;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SETTINGS MODAL VIEW -->
+            <div id="config-view" class="panel glass-panel floating-panel" style="display: none; position: absolute; z-index: 250; top: 8%; left: 22%; width: 740px; max-height: 85vh;">
+                <div class="drag-handle">
+                    <h3 style="margin: 0; display: flex; align-items: center; gap: 10px;"><img src="./conflict-logo.png" class="brand-icon-img" style="width: 24px; height: 24px;"> Settings</h3>
+                    <span class="grip">≡</span>
+                </div>
+                <div class="panel-content" style="display: flex; flex-direction: column; gap: 15px;">
+                    <div style="display: flex; gap: 25px;">
+                        <div style="flex: 1; display: flex; flex-direction: column; gap: 15px;">
+                            <div class="config-group">
+                                <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-main); cursor: pointer; margin-bottom: 12px;">
+                                    <input type="checkbox" id="startup-toggle" style="width: 16px; height: 16px; accent-color: var(--accent-main);">
+                                    Launch Conflict automatically on system startup
+                                </label>
+                                <label class="config-label" style="font-size: 13px; color: var(--text-muted);">Display Name:</label>
+                                <input type="text" id="username-input" class="config-input kokonut-input" placeholder="Enter your name..." style="width: 100%; margin-top: 5px;">
+                                
+                                <div class="avatar-upload-row" style="display: flex; align-items: center; gap: 15px; margin-top: 15px;">
+                                    <img src="./Banaya.png" id="config-avatar-preview" class="avatar-large" alt="Preview" style="width: 60px; height: 60px;">
+                                    <button id="change-avatar-btn" class="secondary-btn kokonut-btn">Upload Image</button>
+                                </div>
+                            </div>
+                            
+                            <div class="config-group" style="border-top: 1px solid var(--border-color); padding-top: 15px;">
+                                <h3 style="margin-top: 0; margin-bottom: 10px; font-size: 15px;">Theme Colors</h3>
+                                <div class="color-pickers" style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                    <label>Background <input type="color" id="color-bg"></label>
+                                    <label>Panel <input type="color" id="color-panel"></label>
+                                    <label>Text <input type="color" id="color-text"></label>
+                                    <label>Accent <input type="color" id="color-accent"></label>
+                                </div>
+                                <button id="reset-theme-btn" class="outline-btn kokonut-btn" style="margin-top: 10px; width: 100%; padding: 6px;">Reset Default</button>
+                            </div>
+                        </div>
+
+                        <div style="flex: 1; display: flex; flex-direction: column; gap: 12px; border-left: 1px solid var(--border-color); padding-left: 25px;">
+                            <h3 style="margin-top: 0; margin-bottom: 5px; font-size: 15px;">Hardware Settings</h3>
+                            
+                            <div>
+                                <label class="config-label" style="font-size: 12px; color: var(--text-muted);">Microphone:</label>
+                                <select id="audio-in-select" class="config-select kokonut-select" style="width: 100%; margin-top: 3px;"></select>
+                            </div>
+                            
+                            <div>
+                                <label class="config-label" style="font-size: 12px; color: var(--text-muted);">Output Device:</label>
+                                <select id="audio-out-select" class="config-select kokonut-select" style="width: 100%; margin-top: 3px;"></select>
+                            </div>
+                            
+                            <div>
+                                <label class="config-label" style="font-size: 12px; color: var(--text-muted);">Webcam:</label>
+                                <select id="video-in-select" class="config-select kokonut-select" style="width: 100%; margin-top: 3px;"></select>
+                                <div style="margin-top: 10px;">
+                                    <label class="config-label" style="font-size: 12px; color: var(--text-muted);">Noise Gate Cutoff:</label>
+                                    <input type="range" id="noise-gate-slider" class="kokonut-slider" min="0" max="0.1" step="0.001" value="0.01" style="width: 100%; margin-top: 3px;" title="Increase if keyboard is heard, decrease if voice cuts out">
+                                </div>
+                            </div>
+                            
+                            <button id="refresh-devices-btn" class="outline-btn kokonut-btn" style="margin-top: auto; width: 100%; padding: 6px;">🔄 Refresh Devices</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-item" style="margin-bottom: 5px;">
+                        <label id="lang-label" style="display:block; margin-bottom:5px; color:var(--text-muted); font-size:12px;">Language / Idioma</label>
+                        <select id="language-select" style="width: 100%; padding: 8px; background: rgba(0,0,0,0.5); border: 1px solid var(--border-color); color: var(--text-main); border-radius: 4px; font-size: 14px;">
+                            <option value="en">🇺🇸 English</option>
+                            <option value="pt-br">🇧🇷 Português (Brasil)</option>
+                        </select>
+                    </div>
+
+                    <div class="config-group" style="border-top: 1px solid var(--border-color); padding-top: 15px;">
+                        <button id="save-theme-btn" class="primary-btn kokonut-btn glow-btn" style="width: 100%; font-size: 15px; padding: 10px;">Save & Return</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- USER VOLUME CONTEXT MENU -->
+    <div id="user-volume-context-menu" class="panel glass-panel" style="display: none; position: fixed; flex-direction: column; gap: 8px; z-index: 99999; padding: 15px; min-width: 150px; align-items: center;">
+        <span style="font-size: 12px; font-weight: bold; color: var(--text-muted);" id="uv-name">User Volume</span>
+        <input type="range" id="uv-slider" class="kokonut-slider" min="0" max="2" step="0.05" value="1" style="width: 100%;">
+    </div>
+
+    <!-- UTILITIES & MODALS -->
+    <input type="file" id="avatar-upload" accept="image/png, image/jpeg, image/gif" style="display: none;">
+    <div id="modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.7); z-index: 99998; backdrop-filter: blur(8px);"></div>
+    <div id="screen-picker-modal" class="panel glass-panel" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 99999; max-width: 850px; width: 90%; max-height: 80vh; flex-direction: column;">
+        <h3 style="margin-top: 0; margin-bottom: 20px;">Select what to share</h3>
+        <div id="screen-picker-grid" style="display: flex; flex-wrap: wrap; gap: 15px; overflow-y: auto; max-height: 60vh; padding-right: 10px;"></div>
+        <button id="cancel-screen-picker" class="outline-btn kokonut-btn" style="margin-top: 20px; width: 100%;">Cancel</button>
+    </div>
+
+    <div id="crop-modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 200; backdrop-filter: blur(6px);"></div>
+    <div id="crop-modal" class="panel glass-panel" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 201; width: 360px; flex-direction: column; align-items: center; padding: 25px;">
+        <h3 style="margin-top: 0; margin-bottom: 15px;">Position Image</h3>
+        <div id="crop-viewport" style="position: relative; width: 200px; height: 200px; border-radius: 50%; overflow: hidden; border: 3px solid var(--accent-main); cursor: grab; background: #000; box-shadow: 0 0 20px rgba(0,0,0,0.8);">
+            <img id="crop-image-target" src="" style="position: absolute; cursor: grab; user-select: none; max-width: none;" draggable="false">
+        </div>
+        <input type="range" id="crop-zoom-slider" class="kokonut-slider" min="0.1" max="3" step="0.01" value="1" style="width: 100%; margin: 15px 0;">
+        <div style="display: flex; gap: 10px; width: 100%;">
+            <button id="cancel-crop-btn" class="outline-btn kokonut-btn" style="flex: 1;">Cancel</button>
+            <button id="save-crop-btn" class="primary-btn kokonut-btn glow-btn" style="flex: 1;">Apply Crop</button>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <!-- IMMUTABLE MODULES -->
+    <script src="js/no_changes/updater.js"></script>
+    <script src="js/no_changes/sfx.js"></script>
+    <script src="js/no_changes/audio_dsp.js"></script>
+
+    <!-- ACTIVE MODULES -->
+     <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <script src="js/lang.js"></script>
+    <script src="js/core.js"></script>
+    <script src="js/grid_mapmaker.js"></script>
+    
+    <script src="js/notes.js"></script>
+    <script src="js/chat.js"></script>
+    <script src="js/av.js"></script>
+    <script src="js/media.js"></script>
+    <script src="js/vtt.js"></script>
+    <script src="js/vtt_mapmaker.js"></script>
+    <script src="js/vtt_projectiles.js"></script>
+    <script src="js/rpg.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@3d-dice/dice-box@1.1.9/dist/dice-box.min.js"></script>
+    <script>
+        try {
+            window.diceBox = new DiceBox("#dice-layer", {
+                assetPath: "https://cdn.jsdelivr.net/npm/@3d-dice/dice-box@1.1.9/public/assets/",
+                theme: "default",
+                scale: 6
+            });
+        } catch (e) {}
+
+        document.getElementById('collapse-vtt-toolbar-btn')?.addEventListener('click', () => {
+            const tb = document.getElementById('vtt-main-toolbar');
+            const exp = document.getElementById('expand-vtt-toolbar-btn');
+            if (tb) tb.style.display = 'none';
+            if (exp) exp.style.display = 'block';
+        });
+        document.getElementById('expand-vtt-toolbar-btn')?.addEventListener('click', () => {
+            const tb = document.getElementById('vtt-main-toolbar');
+            const exp = document.getElementById('expand-vtt-toolbar-btn');
+            if (tb) tb.style.display = 'flex';
+            if (exp) exp.style.display = 'none';
+        });
+    </script>
+</body>
+</html>
