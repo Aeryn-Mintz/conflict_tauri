@@ -45,3 +45,4 @@ Quando duas branches de funcionalidades paralelas alterarem o mesmo trecho de um
 
 ## Regra sobre Responsabilidade pelo Código Integrado
 > **Regra de uma linha:** Todo código integrado à branch `main` — tenha sido escrito manualmente ou proposto por agentes/LLMs — é de responsabilidade técnica integral do autor e revisor humano do projeto, **Marcelo Parolim Dias (`@Aeryn-Mintz`)**.
+
