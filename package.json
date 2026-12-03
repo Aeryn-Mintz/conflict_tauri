@@ -5,8 +5,8 @@
     "main":  "index.js",
     "scripts":  {
                     "tauri":  "tauri",
-                    "test":  "node --test tests/audit_history.test.js",
-                    "lint":  "node --check www/js/audit_history.js \u0026\u0026 node --check www/js/rpg.js \u0026\u0026 node --check www/js/av.js"
+                    "test":  "node --test tests/audit_history.test.js tests/core_features.test.js",
+                    "lint":  "node --check www/js/audit_history.js \u0026\u0026 node --check www/js/rpg.js \u0026\u0026 node --check www/js/av.js \u0026\u0026 node --check www/js/grid_mapmaker.js"
                 },
     "keywords":  [
 
