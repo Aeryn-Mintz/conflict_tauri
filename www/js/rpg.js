@@ -1,15 +1,49 @@
 // ==========================================
 // RPG ENGINE, 2D PHYSICS DICE & STUDIO CHARACTER VAULT (js/rpg.js)
-// - Instant 1-Click System Switcher Bar + Unbreakable <select> Capture Sync
-// - Self-Contained Studio CSS Grid & Typography
-// - Authentic Daggerheart Sheet (6 Traits + 2d12 Duality Rollers, Damage Threshold Banner,
-//   Interactive Markable Pips for HP, Stress, Armor Slots, Hope, Proficiency & Gold — NO Fear on Player Sheet!)
+// - Custom Glassmorphic System Dropdown Menu (Replaces pill bar & hides duplicate selects)
+// - High-Craft Studio CSS Polish (Scrollbars, Card Depth, Tactile Pips & Medallions)
+// - Authentic Daggerheart, D&D 5e, Call of Cthulhu 7e & Cyberpunk RED Sheets (No Fear on Player Sheet!)
 // ==========================================
 
 window.initiativeList = [];
 window.initiativeTurn = 0;
 window.npcRoster = JSON.parse(localStorage.getItem('conflict_npcs') || '[]');
 window.currentRpgSystem = localStorage.getItem('conflict_active_rpg_sys') || 'daggerheart';
+
+window.RPG_SYSTEM_META = {
+    daggerheart: {
+        key: 'daggerheart',
+        icon: '🗡️',
+        name: 'Daggerheart',
+        badge: '2d12 Hope & Fear Duality',
+        accent: '#fbbf24',
+        desc: '6 Core Traits, Damage Threshold Ladder, Markable HP/Stress/Armor/Hope Pips'
+    },
+    dnd: {
+        key: 'dnd',
+        icon: '🐉',
+        name: 'Dungeons & Dragons 5e',
+        badge: '1d20 Core System',
+        accent: '#10b981',
+        desc: '6 Ability Scores, Saving Throws, Death Save Pips, Expended Spell Slots'
+    },
+    coc: {
+        key: 'coc',
+        icon: '🐙',
+        name: 'Call of Cthulhu 7e',
+        badge: '1d100 Percentile',
+        accent: '#c084fc',
+        desc: '1920s Investigator Dossier, Regular/Hard/Extreme d100 Checks, Sanity & Luck'
+    },
+    cyberpunk: {
+        key: 'cyberpunk',
+        icon: '🦾',
+        name: 'Cyberpunk RED',
+        badge: '1d10 Interlock',
+        accent: '#f43f5e',
+        desc: 'Edgerunner Dossier, 10 Core STATS, Head/Body Armor SP & Cyberware'
+    }
+};
 
 window.normalizeSystemKey = function(rawVal) {
     const v = String(rawVal || '').trim().toLowerCase();
@@ -21,7 +55,7 @@ window.normalizeSystemKey = function(rawVal) {
 };
 
 // ==========================================
-// 1. SELF-CONTAINED STUDIO CHARACTER SHEET DESIGN SYSTEM (CSS)
+// 1. STUDIO CHARACTER SHEET DESIGN SYSTEM & CUSTOM DROPDOWN CSS
 // ==========================================
 (function injectStudioSheetDesignSystem() {
     let style = document.getElementById('conflict-rpg-pip-styles');
@@ -31,79 +65,199 @@ window.normalizeSystemKey = function(rawVal) {
         document.head.appendChild(style);
     }
     style.textContent = `
+        /* Global Scrollbar & Studio Polish */
+        #sheet-view ::-webkit-scrollbar,
+        #remote-sheet-modal ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+        #sheet-view ::-webkit-scrollbar-track,
+        #remote-sheet-modal ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 8px;
+        }
+        #sheet-view ::-webkit-scrollbar-thumb,
+        #remote-sheet-modal ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.18);
+            border-radius: 8px;
+        }
+        #sheet-view ::-webkit-scrollbar-thumb:hover,
+        #remote-sheet-modal ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-main, #10b981);
+        }
+
+        /* Hide legacy duplicate native system select inside sheet-view so only our custom dropdown shows */
+        #rpg-system-select {
+            display: none !important;
+        }
+
         #dynamic-sheet-container, #remote-sheet-content {
             display: flex !important;
             flex-direction: column !important;
             gap: 16px !important;
             width: 100% !important;
             box-sizing: border-box !important;
-            padding-bottom: 28px !important;
+            padding-bottom: 32px !important;
         }
-        /* Instant 1-Click System Switcher Bar at top of Character Vault */
-        .cfl-system-switcher-bar {
-            display: grid !important;
-            grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)) !important;
-            gap: 8px !important;
-            background: rgba(8, 12, 18, 0.85) !important;
-            border: 1px solid var(--border-color, rgba(255,255,255,0.16)) !important;
-            border-radius: 12px !important;
-            padding: 8px !important;
-            margin-bottom: 12px !important;
-            width: 100% !important;
-            box-sizing: border-box !important;
-            z-index: 50 !important;
-            position: relative !important;
-        }
-        .cfl-sys-pill-btn {
-            padding: 9px 12px !important;
-            border-radius: 8px !important;
-            border: 1px solid rgba(255, 255, 255, 0.12) !important;
-            background: rgba(255, 255, 255, 0.04) !important;
-            color: var(--text-muted, #94a3b8) !important;
-            font-size: 12px !important;
-            font-weight: 800 !important;
-            cursor: pointer !important;
-            transition: all 0.14s ease !important;
+
+        /* Custom Glassmorphic System Dropdown Menu */
+        .cfl-custom-dropdown-bar {
             display: flex !important;
             align-items: center !important;
-            justify-content: center !important;
-            gap: 6px !important;
-            user-select: none !important;
-        }
-        .cfl-sys-pill-btn:hover {
-            background: rgba(255, 255, 255, 0.1) !important;
-            color: #ffffff !important;
-        }
-        .cfl-sys-pill-btn.active[data-sys="daggerheart"] {
-            background: linear-gradient(135deg, rgba(251, 191, 36, 0.25), rgba(168, 85, 247, 0.25)) !important;
-            border-color: #fbbf24 !important;
-            color: #fbbf24 !important;
-            box-shadow: 0 0 14px rgba(251, 191, 36, 0.25) !important;
-        }
-        .cfl-sys-pill-btn.active[data-sys="dnd"] {
-            background: rgba(16, 185, 129, 0.22) !important;
-            border-color: #10b981 !important;
-            color: #10b981 !important;
-            box-shadow: 0 0 14px rgba(16, 185, 129, 0.25) !important;
-        }
-        .cfl-sys-pill-btn.active[data-sys="coc"] {
-            background: rgba(168, 85, 247, 0.22) !important;
-            border-color: #c084fc !important;
-            color: #c084fc !important;
-            box-shadow: 0 0 14px rgba(168, 85, 247, 0.25) !important;
-        }
-        .cfl-sys-pill-btn.active[data-sys="cyberpunk"] {
-            background: rgba(244, 63, 94, 0.22) !important;
-            border-color: #f43f5e !important;
-            color: #f43f5e !important;
-            box-shadow: 0 0 14px rgba(244, 63, 94, 0.25) !important;
-        }
-        .cfl-sheet-card {
-            background: rgba(10, 15, 22, 0.78) !important;
-            border: 1px solid var(--border-color, rgba(255,255,255,0.14)) !important;
+            justify-content: space-between !important;
+            flex-wrap: wrap !important;
+            gap: 12px !important;
+            background: linear-gradient(180deg, rgba(18, 26, 38, 0.92) 0%, rgba(9, 13, 20, 0.95) 100%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.14) !important;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
             border-radius: 12px !important;
-            padding: 16px 18px !important;
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45) !important;
+            padding: 10px 16px !important;
+            margin-bottom: 14px !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+            position: relative !important;
+            z-index: 90 !important;
+        }
+        .cfl-dropdown-label-group {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 2px !important;
+        }
+        .cfl-dropdown-eyebrow {
+            font-size: 10px !important;
+            font-weight: 800 !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.09em !important;
+            color: var(--text-muted, #94a3b8) !important;
+        }
+        .cfl-dropdown-sub {
+            font-size: 11.5px !important;
+            color: rgba(255, 255, 255, 0.65) !important;
+        }
+        .cfl-dropdown-wrapper {
+            position: relative !important;
+            min-width: 290px !important;
+            flex: 0 1 340px !important;
+        }
+        .cfl-dropdown-trigger {
+            width: 100% !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 10px !important;
+            padding: 9px 14px !important;
+            border-radius: 10px !important;
+            background: rgba(0, 0, 0, 0.55) !important;
+            border: 1px solid rgba(255, 255, 255, 0.2) !important;
+            color: #ffffff !important;
+            font-size: 13px !important;
+            font-weight: 800 !important;
+            cursor: pointer !important;
+            transition: all 0.15s ease !important;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4) !important;
+        }
+        .cfl-dropdown-trigger:hover {
+            border-color: var(--accent-main, #10b981) !important;
+            background: rgba(0, 0, 0, 0.72) !important;
+        }
+        .cfl-dropdown-trigger-left {
+            display: flex !important;
+            align-items: center !important;
+            gap: 10px !important;
+            overflow: hidden !important;
+        }
+        .cfl-dropdown-badge {
+            font-size: 10px !important;
+            font-weight: 800 !important;
+            padding: 2px 7px !important;
+            border-radius: 999px !important;
+            background: rgba(255, 255, 255, 0.1) !important;
+            color: #e2e8f0 !important;
+            white-space: nowrap !important;
+        }
+        .cfl-dropdown-chevron {
+            font-size: 11px !important;
+            color: var(--text-muted, #94a3b8) !important;
+            transition: transform 0.18s ease !important;
+        }
+        .cfl-dropdown-wrapper.open .cfl-dropdown-chevron {
+            transform: rotate(180deg) !important;
+        }
+        .cfl-dropdown-menu {
+            position: absolute !important;
+            top: calc(100% + 8px) !important;
+            right: 0 !important;
+            left: 0 !important;
+            background: rgba(11, 16, 24, 0.98) !important;
+            backdrop-filter: blur(20px) saturate(160%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.2) !important;
+            border-radius: 12px !important;
+            box-shadow: 0 22px 54px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255,255,255,0.06) !important;
+            padding: 6px !important;
+            display: none !important;
+            flex-direction: column !important;
+            gap: 4px !important;
+            z-index: 99999 !important;
+        }
+        .cfl-dropdown-wrapper.open .cfl-dropdown-menu {
+            display: flex !important;
+        }
+        .cfl-dropdown-option {
+            display: flex !important;
+            align-items: flex-start !important;
+            gap: 10px !important;
+            padding: 10px 12px !important;
+            border-radius: 8px !important;
+            cursor: pointer !important;
+            transition: all 0.12s ease !important;
+            border: 1px solid transparent !important;
+            background: transparent !important;
+            text-align: left !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+        }
+        .cfl-dropdown-option:hover {
+            background: rgba(255, 255, 255, 0.07) !important;
+            border-color: rgba(255, 255, 255, 0.12) !important;
+        }
+        .cfl-dropdown-option.selected {
+            background: rgba(16, 185, 129, 0.12) !important;
+            border-color: rgba(16, 185, 129, 0.4) !important;
+        }
+        .cfl-dropdown-opt-icon {
+            font-size: 18px !important;
+            line-height: 1.2 !important;
+            flex-shrink: 0 !important;
+        }
+        .cfl-dropdown-opt-body {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 2px !important;
+            flex: 1 !important;
+            min-width: 0 !important;
+        }
+        .cfl-dropdown-opt-title {
+            font-size: 12.5px !important;
+            font-weight: 800 !important;
+            color: #ffffff !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 6px !important;
+        }
+        .cfl-dropdown-opt-desc {
+            font-size: 10.5px !important;
+            color: var(--text-muted, #94a3b8) !important;
+            line-height: 1.3 !important;
+        }
+
+        /* Studio Sheet Cards */
+        .cfl-sheet-card {
+            background: linear-gradient(180deg, rgba(16, 23, 34, 0.84) 0%, rgba(9, 14, 21, 0.90) 100%) !important;
+            border: 1px solid var(--border-color, rgba(255,255,255,0.14)) !important;
+            border-radius: 14px !important;
+            padding: 18px 20px !important;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
             display: flex !important;
             flex-direction: column !important;
             gap: 14px !important;
@@ -115,13 +269,13 @@ window.normalizeSystemKey = function(rawVal) {
             align-items: center !important;
             flex-wrap: wrap !important;
             gap: 10px !important;
-            padding-bottom: 10px !important;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+            padding-bottom: 11px !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
         }
         .cfl-sheet-title {
             margin: 0 !important;
             font-size: 13.5px !important;
-            font-weight: 800 !important;
+            font-weight: 900 !important;
             letter-spacing: 0.06em !important;
             text-transform: uppercase !important;
             display: flex !important;
@@ -148,7 +302,7 @@ window.normalizeSystemKey = function(rawVal) {
         }
         .cfl-traits-grid {
             display: grid !important;
-            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) !important;
+            grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)) !important;
             gap: 10px !important;
             width: 100% !important;
         }
@@ -170,30 +324,33 @@ window.normalizeSystemKey = function(rawVal) {
         .cfl-field textarea.sheet-input {
             width: 100% !important;
             box-sizing: border-box !important;
-            padding: 8px 11px !important;
+            padding: 9px 12px !important;
             font-size: 13px !important;
             font-weight: 600 !important;
             color: var(--text-main, #f8fafc) !important;
-            background: rgba(0, 0, 0, 0.48) !important;
-            border: 1px solid var(--border-color, rgba(255,255,255,0.16)) !important;
+            background: rgba(0, 0, 0, 0.52) !important;
+            border: 1px solid rgba(255, 255, 255, 0.15) !important;
             border-radius: 8px !important;
             outline: none !important;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease !important;
         }
         .cfl-field textarea.sheet-input {
             resize: vertical !important;
-            line-height: 1.45 !important;
-            min-height: 78px !important;
+            line-height: 1.5 !important;
+            min-height: 82px !important;
         }
         .cfl-field input.sheet-input:focus,
         .cfl-field textarea.sheet-input:focus {
+            background: rgba(0, 0, 0, 0.72) !important;
             border-color: var(--accent-main, #10b981) !important;
             box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22) !important;
         }
+
+        /* Trait Medallions */
         .cfl-trait-box {
-            background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.45) 100%) !important;
-            border: 1px solid var(--border-color, rgba(255,255,255,0.15)) !important;
-            border-radius: 11px !important;
+            background: linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(0,0,0,0.48) 100%) !important;
+            border: 1px solid rgba(255,255,255,0.14) !important;
+            border-radius: 12px !important;
             padding: 12px 10px !important;
             display: flex !important;
             flex-direction: column !important;
@@ -201,11 +358,12 @@ window.normalizeSystemKey = function(rawVal) {
             justify-content: space-between !important;
             gap: 6px !important;
             text-align: center !important;
-            transition: transform 0.12s ease, border-color 0.12s ease !important;
+            transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease !important;
         }
         .cfl-trait-box:hover {
-            border-color: rgba(251, 191, 36, 0.55) !important;
-            transform: translateY(-1px) !important;
+            border-color: rgba(251, 191, 36, 0.6) !important;
+            transform: translateY(-2px) !important;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4) !important;
         }
         .cfl-trait-name {
             font-size: 11.5px !important;
@@ -215,15 +373,15 @@ window.normalizeSystemKey = function(rawVal) {
             color: #fbbf24 !important;
         }
         .cfl-trait-input {
-            width: 68px !important;
-            height: 40px !important;
+            width: 70px !important;
+            height: 42px !important;
             text-align: center !important;
             font-size: 20px !important;
             font-weight: 900 !important;
             color: #ffffff !important;
-            background: rgba(0, 0, 0, 0.6) !important;
+            background: rgba(0, 0, 0, 0.62) !important;
             border: 1px solid rgba(255, 255, 255, 0.22) !important;
-            border-radius: 8px !important;
+            border-radius: 9px !important;
         }
         .cfl-trait-verbs {
             font-size: 10px !important;
@@ -235,11 +393,11 @@ window.normalizeSystemKey = function(rawVal) {
         }
         .cfl-roll-chip {
             width: 100% !important;
-            padding: 5px 8px !important;
+            padding: 6px 8px !important;
             font-size: 11px !important;
             font-weight: 800 !important;
-            border-radius: 6px !important;
-            background: rgba(255, 255, 255, 0.07) !important;
+            border-radius: 7px !important;
+            background: rgba(255, 255, 255, 0.08) !important;
             color: var(--text-main, #f8fafc) !important;
             border: 1px solid rgba(255, 255, 255, 0.14) !important;
             cursor: pointer !important;
@@ -250,10 +408,12 @@ window.normalizeSystemKey = function(rawVal) {
             color: #000 !important;
             border-color: transparent !important;
         }
+
+        /* Markable Pip Tracks */
         .cfl-track-box {
-            background: rgba(0, 0, 0, 0.38) !important;
-            border: 1px solid var(--border-color, rgba(255,255,255,0.14)) !important;
-            border-radius: 10px !important;
+            background: rgba(0, 0, 0, 0.42) !important;
+            border: 1px solid rgba(255, 255, 255, 0.13) !important;
+            border-radius: 11px !important;
             padding: 12px 14px !important;
             display: flex !important;
             flex-direction: column !important;
@@ -944,7 +1104,7 @@ window.rollCoCPercentile = function(statKey, statLabel) {
 };
 
 // ==========================================
-// 4. SHEET PERSISTENCE, SYNC & INSTANT 1-CLICK SYSTEM SWITCHER
+// 4. SHEET PERSISTENCE, SYNC & CUSTOM GLASS DROPDOWN MENU
 // ==========================================
 window.saveCharacterSheet = function(systemKey) {
     const sys = window.normalizeSystemKey(systemKey || window.currentRpgSystem);
@@ -999,36 +1159,98 @@ window.loadCharacterSheet = function(systemKey) {
     window.wireInteractiveSheetPips(container, false);
 };
 
-// Mounts a 1-Click Visual System Switcher Bar right above the sheet so you NEVER get stuck on a broken <select>!
-window.ensureVisualSystemSwitcherBar = function() {
+// Mounts a sleek Custom Glassmorphic Dropdown Menu above the sheet
+window.ensureCustomSystemDropdown = function() {
     const container = document.getElementById('dynamic-sheet-container');
     if (!container || !container.parentNode) return;
 
-    let bar = document.getElementById('cfl-visual-sys-switcher');
+    // Remove older pill switcher if present
+    document.getElementById('cfl-visual-sys-switcher')?.remove();
+
+    const curMeta = window.RPG_SYSTEM_META[window.currentRpgSystem] || window.RPG_SYSTEM_META.daggerheart;
+
+    let bar = document.getElementById('cfl-custom-dropdown-bar');
     if (!bar) {
         bar = document.createElement('div');
-        bar.id = 'cfl-visual-sys-switcher';
-        bar.className = 'cfl-system-switcher-bar';
+        bar.id = 'cfl-custom-dropdown-bar';
+        bar.className = 'cfl-custom-dropdown-bar';
+
+        const optionsHtml = Object.values(window.RPG_SYSTEM_META).map(m => `
+            <button type="button" class="cfl-dropdown-option" data-sys="${m.key}">
+                <span class="cfl-dropdown-opt-icon">${m.icon}</span>
+                <div class="cfl-dropdown-opt-body">
+                    <div class="cfl-dropdown-opt-title">
+                        <span>${m.name}</span>
+                        <span class="cfl-dropdown-badge" style="color:${m.accent}; border:1px solid ${m.accent}55;">${m.badge}</span>
+                    </div>
+                    <div class="cfl-dropdown-opt-desc">${m.desc}</div>
+                </div>
+            </button>
+        `).join('');
+
         bar.innerHTML = `
-            <button type="button" class="cfl-sys-pill-btn" data-sys="daggerheart">🗡️ Daggerheart</button>
-            <button type="button" class="cfl-sys-pill-btn" data-sys="dnd">🐉 D&D 5e</button>
-            <button type="button" class="cfl-sys-pill-btn" data-sys="coc">🐙 Call of Cthulhu 7e</button>
-            <button type="button" class="cfl-sys-pill-btn" data-sys="cyberpunk">🦾 Cyberpunk RED</button>
+            <div class="cfl-dropdown-label-group">
+                <span class="cfl-dropdown-eyebrow">📜 Active Ruleset & Character Sheet</span>
+                <span class="cfl-dropdown-sub" id="cfl-dropdown-active-desc">${curMeta.desc}</span>
+            </div>
+            <div class="cfl-dropdown-wrapper" id="cfl-sys-dropdown-wrap">
+                <button type="button" class="cfl-dropdown-trigger" id="cfl-sys-dropdown-btn">
+                    <div class="cfl-dropdown-trigger-left">
+                        <span id="cfl-dropdown-active-icon" style="font-size:17px;">${curMeta.icon}</span>
+                        <span id="cfl-dropdown-active-name">${curMeta.name}</span>
+                        <span class="cfl-dropdown-badge" id="cfl-dropdown-active-badge" style="color:${curMeta.accent};">${curMeta.badge}</span>
+                    </div>
+                    <span class="cfl-dropdown-chevron">▼</span>
+                </button>
+                <div class="cfl-dropdown-menu" id="cfl-sys-dropdown-menu">
+                    ${optionsHtml}
+                </div>
+            </div>
         `;
         container.parentNode.insertBefore(bar, container);
 
-        bar.querySelectorAll('.cfl-sys-pill-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
+        const wrap = document.getElementById('cfl-sys-dropdown-wrap');
+        const triggerBtn = document.getElementById('cfl-sys-dropdown-btn');
+
+        triggerBtn?.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            wrap?.classList.toggle('open');
+        });
+
+        bar.querySelectorAll('.cfl-dropdown-option').forEach(optBtn => {
+            optBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                const targetSys = btn.getAttribute('data-sys');
+                const targetSys = optBtn.getAttribute('data-sys');
+                wrap?.classList.remove('open');
                 window.applyCampaignSystem(targetSys, !!window.isDM);
             });
         });
+
+        document.addEventListener('click', (e) => {
+            if (wrap && !wrap.contains(e.target)) {
+                wrap.classList.remove('open');
+            }
+        });
     }
 
-    bar.querySelectorAll('.cfl-sys-pill-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('data-sys') === window.currentRpgSystem);
+    // Update active state visuals on the dropdown trigger & options
+    const iconEl = document.getElementById('cfl-dropdown-active-icon');
+    const nameEl = document.getElementById('cfl-dropdown-active-name');
+    const badgeEl = document.getElementById('cfl-dropdown-active-badge');
+    const descEl = document.getElementById('cfl-dropdown-active-desc');
+
+    if (iconEl) iconEl.textContent = curMeta.icon;
+    if (nameEl) nameEl.textContent = curMeta.name;
+    if (badgeEl) {
+        badgeEl.textContent = curMeta.badge;
+        badgeEl.style.color = curMeta.accent;
+    }
+    if (descEl) descEl.textContent = curMeta.desc;
+
+    bar.querySelectorAll('.cfl-dropdown-option').forEach(optBtn => {
+        optBtn.classList.toggle('selected', optBtn.getAttribute('data-sys') === window.currentRpgSystem);
     });
 };
 
@@ -1037,20 +1259,16 @@ window.applyCampaignSystem = function(systemKey, broadcast = true) {
     window.currentRpgSystem = sys;
     localStorage.setItem('conflict_active_rpg_sys', sys);
 
-    // Sync any <select> dropdowns on the page
-    document.querySelectorAll('#rpg-system-select, #sheet-view select').forEach(select => {
+    const select = document.getElementById('rpg-system-select');
+    if (select) {
         select.disabled = false;
-        select.removeAttribute('disabled');
-        select.style.pointerEvents = 'auto';
-        select.style.opacity = '1';
-
         const matchingOpt = Array.from(select.options).find(opt => window.normalizeSystemKey(opt.value || opt.textContent) === sys);
         if (matchingOpt && select.value !== matchingOpt.value) {
             select.value = matchingOpt.value;
         }
-    });
+    }
 
-    window.ensureVisualSystemSwitcherBar();
+    window.ensureCustomSystemDropdown();
 
     const container = document.getElementById('dynamic-sheet-container');
     if (container) {
@@ -1252,60 +1470,16 @@ window.uploadNpcPortrait = function(id) {
 };
 
 // ==========================================
-// 7. UNBREAKABLE CAPTURE-PHASE SYSTEM SELECTOR & POLLING GUARD
+// 7. DOM INITIALIZATION
 // ==========================================
-function handleAnySystemSelectChange(e) {
-    const t = e.target;
-    if (!t || t.tagName !== 'SELECT') return;
-    if (t.id === 'rpg-system-select' || t.closest('#sheet-view')) {
-        const sys = window.normalizeSystemKey(t.value || t.options?.[t.selectedIndex]?.textContent);
-        if (sys !== window.currentRpgSystem) {
-            window.applyCampaignSystem(sys, !!window.isDM);
-        }
-    }
-}
-
-document.addEventListener('change', handleAnySystemSelectChange, true);
-document.addEventListener('input', handleAnySystemSelectChange, true);
-
-// Continuous guard: keeps #rpg-system-select unlocked and catches any programmatic/WebView2 value changes
-setInterval(() => {
-    const sel = document.getElementById('rpg-system-select');
-    if (sel) {
-        if (sel.disabled) sel.disabled = false;
-        const selSys = window.normalizeSystemKey(sel.value || sel.options?.[sel.selectedIndex]?.textContent);
-        if (selSys && selSys !== window.currentRpgSystem) {
-            window.applyCampaignSystem(selSys, !!window.isDM);
-        }
-    }
-}, 250);
-
 document.addEventListener('DOMContentLoaded', () => {
-    const sysSelect = document.getElementById('rpg-system-select');
     const savedSys = window.normalizeSystemKey(localStorage.getItem('conflict_active_rpg_sys') || 'daggerheart');
-
-    if (sysSelect) {
-        sysSelect.disabled = false;
-        sysSelect.removeAttribute('disabled');
-        sysSelect.innerHTML = `
-            <option value="daggerheart">🗡️ Daggerheart (2d12 Hope & Fear)</option>
-            <option value="dnd">🐉 Dungeons & Dragons 5e (d20)</option>
-            <option value="coc">🐙 Call of Cthulhu 7e (d100)</option>
-            <option value="cyberpunk">🦾 Cyberpunk RED (d10)</option>
-        `;
-        sysSelect.value = savedSys;
-        sysSelect.onchange = (e) => {
-            window.applyCampaignSystem(e.target.value, !!window.isDM);
-        };
-    }
-
     window.applyCampaignSystem(savedSys, false);
     window.renderNpcRoster();
 
-    // Re-ensure switcher bar whenever the Character Vault tab is clicked
     document.querySelector('[data-tab="sheet"]')?.addEventListener('click', () => {
         setTimeout(() => {
-            window.ensureVisualSystemSwitcherBar();
+            window.ensureCustomSystemDropdown();
             const container = document.getElementById('dynamic-sheet-container');
             if (container && container.children.length === 0) {
                 window.applyCampaignSystem(window.currentRpgSystem, false);

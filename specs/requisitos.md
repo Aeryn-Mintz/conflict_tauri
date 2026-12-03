@@ -57,3 +57,11 @@
 ### RNF-05 — Portabilidade Node.js e Multiplataforma Desktop/Android (Manutenibilidade / Mensurável)
 - **Descrição:** A camada JavaScript/Node.js deve instalar via `npm ci` com **0 erros de compilação nativa (`node-gyp`)**, e o código Rust de captura WASAPI deve estar isolado por diretivas `#[cfg(target_os = "windows")]` para permitir compilação limpa do APK Android (`aarch64-linux-android`).
 - **Critério de aceitação:** Os comandos `npm ci`, `npm test` e `npm run lint` executam com código de saída `0` no GitHub Actions, e o target Android compila sem erros de dependências específicas do Windows.
+
+### RF-09 — Histórico de alterações auditável (Mudança Surpresa B02E05)
+- **Descrição:** Toda operação de criação (`create`), edição (`update`) ou exclusão (`delete`) de fichas de personagem, NPCs e tokens/elementos do VTT deve registrar através do componente central `AuditHistoryService` **quem** realizou a operação (`actorId`/`actorName`), **quando** ocorreu (`timestamp` ISO-8601) e **o que mudou** (`before`, `after` e `delta` de campos), disponibilizando consulta filtrável na interface (`📜 Histórico de Alterações`).
+- **Critério de aceitação:** Ao criar uma ficha, editar um atributo (ex.: `hp` de `1` para `3`) e excluir um NPC, os três registros aparecem na consulta ordenados do mais recente ao mais antigo exibindo autor, data/hora e valores anteriores/novos; tentativas de registro com ação inválida ou sem autor são recusadas com erro explícito.
+
+### RNF-06 — Desempenho de consulta e retenção do Histórico de Alterações (Desempenho / Mensurável)
+- **Descrição:** A consulta filtrada do histórico (`queryHistory` por tipo de entidade, ação ou autor) deve retornar os resultados em no máximo **50 milissegundos** em uma base local contendo **1.000 registros**, mantendo limite máximo de 2.000 registros em buffer circular no `localStorage`.
+- **Critério de aceitação:** Teste automatizado em `tests/audit_history.test.js` insere 1.000 registros consecutivos e executa buscas filtradas comprovando tempo de resposta inferior a 50 ms.

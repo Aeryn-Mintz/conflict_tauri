@@ -71,3 +71,11 @@
 
 ### Como saber se as histórias cobrem os requisitos essenciais?
 Todas as histórias (`H1` a `H8`) possuem rastreabilidade bidirecional direta com os requisitos funcionais (`RF-01` a `RF-08`) e não funcionais (`RNF-01` a `RNF-05`) especificados em `specs/requisitos.md`. A Sprint 1 prioriza a fundação arquitetural e os três pilares de maior valor e testabilidade imediata do sistema: o motor de fichas fiéis (Daggerheart/multi-sistema), o motor geométrico VTT/Map Maker (quadrado e hexagonal) e a separação estrita de áudio/vídeo a 60 FPS sem eco.
+
+---
+
+## 3. Atualização do Backlog — Sprint 2 (Mudança Surpresa B02E05 em 27/11/2026)
+
+| Ordem | Descrição do Item | Tipo | Estimativa | Sprint 2? |
+|---:|---|---|---:|---|
+| 11 | **Mudança Surpresa (B02E05):** Analisar impacto (`docs/mudanca-historico.md`, `ADR-002`) e implementar `AuditHistoryService` centralizado (`RF-09` / `RNF-06`) com TDD (`tests/audit_history.test.js`) e modal de consulta | História + Arquitetura | 5h (5 pts) | **Sim (Concluído)** |

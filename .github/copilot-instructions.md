@@ -33,3 +33,6 @@ npx tauri dev       # Execução em modo de desenvolvimento Desktop
 
 ## Regra de Responsabilidade pelo Código Integrado
 > Todo código integrado à branch `main` — tenha sido escrito manualmente ou proposto por agentes/LLMs — é de responsabilidade técnica integral do desenvolvedor humano responsável pelo projeto, **Marcelo Parolim Dias (`@Aeryn-Mintz`)**.
+
+## Regra Adicional de Auditoria (derivada do ADR-002 — Mudança Surpresa)
+- Toda operação de criação, edição ou exclusão de entidades persistentes (fichas, NPCs, tokens/mapa) deve passar pelo serviço centralizado `AuditHistoryService` (`www/js/audit_history.js`), sendo proibido espalhar lógicas paralelas de gravação de histórico fora desse módulo.

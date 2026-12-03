@@ -160,11 +160,16 @@ class ConflictBrowserMqttSocket {
 
     learnPeerTopic(_peerRoomName) {}
 
-    getPacketSignature(msgStr) {
+getPacketSignature(msgStr) {
         if (!msgStr) return null;
         try {
             const act = msgStr.match(/"action"\s*:\s*"([^"]+)"/)?.[1];
             if (!act) return null;
+            // NEVER collapse distinct ICE candidates or SDP offers that share the same millisecond timestamp!
+            if (act === 'ice-candidate' || act === 'ice-candidates' || act === 'offer' || act === 'answer') {
+                const sigId = msgStr.match(/"sigId"\s*:\s*"([^"]+)"/)?.[1];
+                return sigId ? `${act}:${sigId}` : msgStr;
+            }
             const uid = msgStr.match(/"userId"\s*:\s*"([^"]+)"/)?.[1] || '';
             const seq = msgStr.match(/"seq"\s*:\s*(\d+)/)?.[1] || msgStr.match(/"ts"\s*:\s*(\d+)/)?.[1] || '';
             if (seq) return `${act}:${uid}:${seq}`;
@@ -610,20 +615,20 @@ window.socket.onmessage = async (event) => {
     if (data.action === 'call_state' && data.userId !== window.myId) {
         const nowInCall = !!data.inCall;
         window.peerInCall[data.userId] = nowInCall;
+        if (data.mediaMeta && window.peerMediaMeta) {
+            window.peerMediaMeta[data.userId] = data.mediaMeta;
+        }
 
-        if (!nowInCall) {
+        if (!nowInCall && !(data.mediaMeta?.screenVideoTrackId || data.mediaMeta?.camVideoTrackId)) {
             if (window.peers && window.peers[data.userId]) {
                 try { window.peers[data.userId].close(); } catch (e) {}
                 delete window.peers[data.userId];
             }
             if (window.iceCandidateQueue) delete window.iceCandidateQueue[data.userId];
             document.querySelectorAll(`.stream-${data.userId}`).forEach(el => el.remove());
-        } else if (window.inVoiceCall) {
-            const pc = window.createPeerConnection ? window.createPeerConnection(data.userId) : null;
-            if (pc && window.addLocalTracksSafely && window.sendOfferSafely) {
-                window.addLocalTracksSafely(pc);
-                await window.sendOfferSafely(pc, data.userId, false);
-            }
+        } else if (window.handleWebRTCSignal) {
+            // Delegate cleanly to handleWebRTCSignal so Perfect Negotiation avoids Offer collisions!
+            window.handleWebRTCSignal(data);
         }
 
         if (window.playUiSound) window.playUiSound(nowInCall ? 'join_call' : 'leave_call');

@@ -1,20 +1,23 @@
 // ==========================================
-// UNIFIED VTT & MAP MAKER SQUARE + HEX GRID ENGINE
-// Supports: Square, Pointy-Top Hex, Flat-Top Hex, Cell Terrain Painting & Token Snapping
+// UNIFIED VTT & MAP MAKER SQUARE + HEX GRID ENGINE + EXPANDABLE MAP DIMENSIONS (UP TO 12,000x12,000)
 // ==========================================
 (function initVttSquareAndHexGridEngine() {
     window.vttGridConfig = JSON.parse(localStorage.getItem('conflict_vtt_grid_cfg') || JSON.stringify({
-        type: 'square',       // 'none' | 'square' | 'hex-pointy' | 'hex-flat'
-        size: 64,             // Square width/height OR Hex outer diameter (px)
-        opacity: 0.35,        // Grid line opacity (0.05 - 0.90)
-        color: '#ffffff',     // Grid line color
-        snapTokens: true,     // Snap VTT tokens to cell centers on drop
-        makerActive: false,   // Map Maker cell painter mode toggle
-        makerTool: 'paint',   // 'paint' | 'erase' | 'fill-rect'
-        makerSwatch: '#334155'// Active terrain color/pattern
+        type: 'square',        // 'none' | 'square' | 'hex-pointy' | 'hex-flat'
+        size: 64,              // Square width/height OR Hex outer diameter (px)
+        mapW: 4000,            // Expandable Map Width (default upgraded to 4000px!)
+        mapH: 3000,            // Expandable Map Height (default upgraded to 3000px!)
+        opacity: 0.35,         // Grid line opacity (0.05 - 0.90)
+        color: '#ffffff',      // Grid line color
+        snapTokens: true,      // Snap VTT tokens to cell centers on drop
+        makerActive: false,    // Map Maker cell painter mode toggle
+        makerTool: 'paint',    // 'paint' | 'erase'
+        makerSwatch: '#334155' // Active terrain color
     }));
 
-    // Stored painted cells: { "q,r": "#hexColor" } so resizing/switching grid or syncing to peers is instant
+    if (!window.vttGridConfig.mapW) window.vttGridConfig.mapW = 4000;
+    if (!window.vttGridConfig.mapH) window.vttGridConfig.mapH = 3000;
+
     window.vttPaintedCells = JSON.parse(localStorage.getItem('conflict_vtt_painted_cells') || '{}');
 
     const TERRAIN_SWATCHES = [
@@ -37,8 +40,53 @@
     let hoverCell = null;
     let isPaintingMap = false;
 
+    // Dynamically resizes all VTT DOM containers and 2D canvases without losing drawn strokes!
+    window.applyVttMapDimensions = function(newW, newH) {
+        const w = Math.max(1200, Math.min(12000, parseInt(newW, 10) || 4000));
+        const h = Math.max(900,  Math.min(12000, parseInt(newH, 10) || 3000));
+
+        window.mapWidth = w;
+        window.mapHeight = h;
+        window.vttGridConfig.mapW = w;
+        window.vttGridConfig.mapH = h;
+
+        const mapStage = document.getElementById('vtt-map-layer') || document.getElementById('token-layer')?.parentElement;
+        const tokenLayer = document.getElementById('token-layer');
+        const drawCanvas = document.getElementById('draw-canvas') || document.querySelector('#rpg-view canvas:not(#vtt-fx-canvas):not(#vtt-grid-overlay-canvas):not(#vtt-mapmaker-canvas)');
+
+        if (mapStage) {
+            mapStage.style.width = `${w}px`;
+            mapStage.style.height = `${h}px`;
+            mapStage.style.minWidth = `${w}px`;
+            mapStage.style.minHeight = `${h}px`;
+        }
+        if (tokenLayer) {
+            tokenLayer.style.width = `${w}px`;
+            tokenLayer.style.height = `${h}px`;
+        }
+
+        // Preserve freehand drawing canvas contents when expanding map dimensions
+        if (drawCanvas && (drawCanvas.width !== w || drawCanvas.height !== h)) {
+            try {
+                const temp = document.createElement('canvas');
+                temp.width = drawCanvas.width;
+                temp.height = drawCanvas.height;
+                temp.getContext('2d').drawImage(drawCanvas, 0, 0);
+                drawCanvas.width = w;
+                drawCanvas.height = h;
+                drawCanvas.style.width = `${w}px`;
+                drawCanvas.style.height = `${h}px`;
+                drawCanvas.getContext('2d').drawImage(temp, 0, 0);
+            } catch (e) {
+                drawCanvas.width = w;
+                drawCanvas.height = h;
+            }
+        }
+    };
+
     function saveGridConfig(broadcast = true) {
         localStorage.setItem('conflict_vtt_grid_cfg', JSON.stringify(window.vttGridConfig));
+        window.applyVttMapDimensions(window.vttGridConfig.mapW, window.vttGridConfig.mapH);
         window.renderVttGridAndMaker();
         if (broadcast && window.socket && window.socket.readyState === WebSocket.OPEN) {
             window.socket.send(JSON.stringify({
@@ -70,13 +118,12 @@
         return { q, r };
     }
 
-    // Converts pixel (x, y) on the map to discrete grid cell coordinates { q, r }
     window.pixelToGridCell = function(x, y) {
         const cfg = window.vttGridConfig;
         const size = Math.max(20, Number(cfg.size) || 64);
 
         if (cfg.type === 'hex-pointy') {
-            const R = size / 2; // circumradius
+            const R = size / 2;
             const qf = (Math.sqrt(3) / 3 * x - 1 / 3 * y) / R;
             const rf = (2 / 3 * y) / R;
             return axialRound(qf, rf);
@@ -86,7 +133,6 @@
             const rf = (-1 / 3 * x + Math.sqrt(3) / 3 * y) / R;
             return axialRound(qf, rf);
         } else {
-            // Standard Square Grid
             return {
                 q: Math.floor(x / size),
                 r: Math.floor(y / size)
@@ -94,7 +140,6 @@
         }
     };
 
-    // Converts discrete cell { q, r } back to exact pixel center { cx, cy }
     window.gridCellToPixelCenter = function(q, r) {
         const cfg = window.vttGridConfig;
         const size = Math.max(20, Number(cfg.size) || 64);
@@ -117,7 +162,6 @@
         }
     };
 
-    // Snaps any pixel coordinate (x, y) to the center (or top-left for token element) of the nearest cell
     window.snapPointToActiveGrid = function(x, y, tokenW = 0, tokenH = 0) {
         const cfg = window.vttGridConfig;
         if (!cfg.snapTokens || cfg.type === 'none') {
@@ -133,7 +177,6 @@
         };
     };
 
-    // Trace a single polygon cell (Square or Hex) onto a 2D canvas context
     function traceCellPolygon(ctx, cx, cy, size, type) {
         ctx.beginPath();
         if (type === 'hex-pointy' || type === 'hex-flat') {
@@ -159,8 +202,11 @@
         const mapStage = document.getElementById('vtt-map-layer') || document.getElementById('token-layer')?.parentElement;
         if (!mapStage) return;
 
-        const w = mapStage.offsetWidth || window.mapWidth || 2000;
-        const h = mapStage.offsetHeight || window.mapHeight || 1400;
+        const cfg = window.vttGridConfig;
+        const w = cfg.mapW || window.mapWidth || 4000;
+        const h = cfg.mapH || window.mapHeight || 3000;
+
+        window.applyVttMapDimensions(w, h);
 
         if (!makerCanvas) {
             makerCanvas = document.createElement('canvas');
@@ -191,7 +237,6 @@
             gridCanvas.height = h;
         }
 
-        const cfg = window.vttGridConfig;
         const size = Math.max(20, Number(cfg.size) || 64);
         const renderType = cfg.type === 'none' ? 'square' : cfg.type;
 
@@ -212,7 +257,6 @@
                 makerCtx.fillStyle = fillStyle;
                 makerCtx.fill();
 
-                // Subtle inner bevel for tactile tile depth
                 makerCtx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
                 makerCtx.lineWidth = 1.5;
                 makerCtx.stroke();
@@ -315,8 +359,8 @@
         if (!targetCanvas) return null;
         const rect = targetCanvas.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return null;
-        const scaleX = (targetCanvas.width || targetCanvas.offsetWidth || 2000) / rect.width;
-        const scaleY = (targetCanvas.height || targetCanvas.offsetHeight || 1400) / rect.height;
+        const scaleX = (targetCanvas.width || targetCanvas.offsetWidth || 4000) / rect.width;
+        const scaleY = (targetCanvas.height || targetCanvas.offsetHeight || 3000) / rect.height;
         return {
             x: (e.clientX - rect.left) * scaleX,
             y: (e.clientY - rect.top) * scaleY
@@ -356,7 +400,6 @@
         }
     }
 
-    // Hook token release (`mouseup`) so any dragged VTT token snaps cleanly to Square OR Hex centers!
     document.addEventListener('mouseup', () => {
         if (isPaintingMap) {
             isPaintingMap = false;
@@ -405,22 +448,23 @@
     });
 
     // ==========================================
-    // 4. UI TOOLBAR & MAP MAKER DRAWER INJECTION
+    // 4. UI TOOLBAR & MAP SIZE EXPANDER
     // ==========================================
     function mountGridAndMapMakerUI() {
         const rpgView = document.getElementById('rpg-view');
         if (!rpgView || document.getElementById('vtt-grid-maker-bar')) return;
 
         const cfg = window.vttGridConfig;
+        const curDimKey = `${cfg.mapW || 4000}x${cfg.mapH || 3000}`;
 
         const bar = document.createElement('div');
         bar.id = 'vtt-grid-maker-bar';
         bar.style.cssText = `
             position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
             z-index: 125; display: flex; flex-direction: column; gap: 8px;
-            padding: 8px 14px; border-radius: 12px; background: var(--panel-bg, rgba(10,15,22,0.88));
+            padding: 8px 14px; border-radius: 12px; background: var(--panel-bg, rgba(10,15,22,0.90));
             border: 1px solid var(--border-color, rgba(255,255,255,0.16));
-            backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+            backdrop-filter: blur(14px); box-shadow: 0 12px 34px rgba(0,0,0,0.65);
             max-width: 96vw;
         `;
 
@@ -433,24 +477,34 @@
         `).join('');
 
         bar.innerHTML = `
-            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center;">
-                <span style="font-size:11.5px; font-weight:900; color:var(--accent-main, #10b981); white-space:nowrap;">📐 Grid Geometry:</span>
+            <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap; justify-content:center;">
+                <span style="font-size:11.5px; font-weight:900; color:var(--accent-main, #10b981); white-space:nowrap;">📐 Grid:</span>
                 <select id="vtt-grid-type-select" class="config-select kokonut-select" style="padding:4px 8px !important; font-size:11.5px !important; width:auto; font-weight:700;">
                     <option value="square" ${cfg.type === 'square' ? 'selected' : ''}>⬛ Square Grid</option>
-                    <option value="hex-pointy" ${cfg.type === 'hex-pointy' ? 'selected' : ''}>⬢ Hex Grid (Pointy-Top)</option>
-                    <option value="hex-flat" ${cfg.type === 'hex-flat' ? 'selected' : ''}>⬣ Hex Grid (Flat-Top)</option>
-                    <option value="none" ${cfg.type === 'none' ? 'selected' : ''}>🚫 No Grid Overlay</option>
+                    <option value="hex-pointy" ${cfg.type === 'hex-pointy' ? 'selected' : ''}>⬢ Hex (Pointy-Top)</option>
+                    <option value="hex-flat" ${cfg.type === 'hex-flat' ? 'selected' : ''}>⬣ Hex (Flat-Top)</option>
+                    <option value="none" ${cfg.type === 'none' ? 'selected' : ''}>🚫 No Grid</option>
+                </select>
+
+                <span style="font-size:11.5px; font-weight:900; color:#38bdf8; white-space:nowrap;" title="Expand VTT & Map Maker Canvas Dimensions">🗺️ Map Size:</span>
+                <select id="vtt-map-dimensions-select" class="config-select kokonut-select" style="padding:4px 8px !important; font-size:11.5px !important; width:auto; font-weight:700;">
+                    <option value="2400x1600" ${curDimKey === '2400x1600' ? 'selected' : ''}>Standard (2400 × 1600)</option>
+                    <option value="4000x3000" ${curDimKey === '4000x3000' ? 'selected' : ''}>Large (4000 × 3000)</option>
+                    <option value="6000x4500" ${curDimKey === '6000x4500' ? 'selected' : ''}>Huge (6000 × 4500)</option>
+                    <option value="8000x6000" ${curDimKey === '8000x6000' ? 'selected' : ''}>Colossal (8000 × 6000)</option>
+                    <option value="12000x8000" ${curDimKey === '12000x8000' ? 'selected' : ''}>World Map (12000 × 8000)</option>
+                    <option value="custom">Custom W × H...</option>
                 </select>
 
                 <div style="display:flex; align-items:center; gap:5px;" title="Cell Size in Pixels">
-                    <span style="font-size:10.5px; color:var(--text-muted); font-weight:700;">Size</span>
-                    <input type="range" id="vtt-grid-size-slider" class="kokonut-slider" min="32" max="140" step="4" value="${cfg.size || 64}" style="width:70px;">
+                    <span style="font-size:10.5px; color:var(--text-muted); font-weight:700;">Cell</span>
+                    <input type="range" id="vtt-grid-size-slider" class="kokonut-slider" min="28" max="140" step="4" value="${cfg.size || 64}" style="width:65px;">
                     <span id="vtt-grid-size-val" style="font-size:10.5px; font-family:monospace; color:var(--text-main); min-width:32px;">${cfg.size || 64}px</span>
                 </div>
 
                 <div style="display:flex; align-items:center; gap:5px;" title="Grid Line Opacity">
                     <span style="font-size:10.5px; color:var(--text-muted); font-weight:700;">Alpha</span>
-                    <input type="range" id="vtt-grid-alpha-slider" class="kokonut-slider" min="5" max="90" step="5" value="${Math.round((cfg.opacity ?? 0.35) * 100)}" style="width:55px;">
+                    <input type="range" id="vtt-grid-alpha-slider" class="kokonut-slider" min="5" max="90" step="5" value="${Math.round((cfg.opacity ?? 0.35) * 100)}" style="width:50px;">
                 </div>
 
                 <input type="color" id="vtt-grid-color-picker" value="${cfg.color || '#ffffff'}" title="Grid Line Color" style="width:22px; height:22px; border:none; background:transparent; cursor:pointer; padding:0;">
@@ -463,11 +517,11 @@
                 <div style="width:1px; height:18px; background:var(--border-color);"></div>
 
                 <button type="button" id="vtt-toggle-mapmaker-btn" class="secondary-btn kokonut-btn" style="padding:5px 10px; font-size:11.5px; font-weight:800;">
-                    🗺️ Map Maker Painter
+                    🖌️ Map Maker Painter
                 </button>
             </div>
 
-            <!-- Collapsible Map Maker Cell Painter Drawer (Works in both Square & Hex modes!) -->
+            <!-- Collapsible Map Maker Cell Painter Drawer -->
             <div id="vtt-mapmaker-drawer" style="display:none; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; padding-top:6px; border-top:1px solid rgba(255,255,255,0.1);">
                 <button type="button" id="vtt-maker-paint-btn" class="secondary-btn kokonut-btn" style="padding:4px 9px; font-size:11px; border-color:#10b981; color:#10b981;">🖌️ Paint Cell</button>
                 <button type="button" id="vtt-maker-erase-btn" class="secondary-btn kokonut-btn" style="padding:4px 9px; font-size:11px;">🧽 Erase Cell</button>
@@ -479,10 +533,28 @@
 
         rpgView.appendChild(bar);
 
-        // Wire Controls
+        // Wire Grid & Map Dimensions Controls
         document.getElementById('vtt-grid-type-select')?.addEventListener('change', (e) => {
             window.vttGridConfig.type = e.target.value;
             saveGridConfig(true);
+        });
+
+        document.getElementById('vtt-map-dimensions-select')?.addEventListener('change', (e) => {
+            const val = e.target.value;
+            if (val === 'custom') {
+                const rawW = prompt('Enter Map Width in pixels (1200 to 12000):', String(window.vttGridConfig.mapW || 4000));
+                const rawH = prompt('Enter Map Height in pixels (900 to 12000):', String(window.vttGridConfig.mapH || 3000));
+                if (rawW && rawH) {
+                    window.vttGridConfig.mapW = Math.max(1200, Math.min(12000, parseInt(rawW, 10) || 4000));
+                    window.vttGridConfig.mapH = Math.max(900, Math.min(12000, parseInt(rawH, 10) || 3000));
+                    saveGridConfig(true);
+                }
+            } else {
+                const [wStr, hStr] = val.split('x');
+                window.vttGridConfig.mapW = parseInt(wStr, 10) || 4000;
+                window.vttGridConfig.mapH = parseInt(hStr, 10) || 3000;
+                saveGridConfig(true);
+            }
         });
 
         document.getElementById('vtt-grid-size-slider')?.addEventListener('input', (e) => {
@@ -565,7 +637,6 @@
 
         window.renderVttGridAndMaker();
 
-        // Bind Map Maker Canvas Pointer Events
         if (gridCanvas && !gridCanvas.dataset.makerBound) {
             gridCanvas.dataset.makerBound = '1';
             gridCanvas.addEventListener('contextmenu', (e) => {
@@ -598,7 +669,6 @@
         }
     }
 
-    // Listen for Peer Grid & Map Maker Sync Packets
     function wireGridNetworkSync() {
         if (!window.socket || window.socket._gridSyncWired) return;
         window.socket._gridSyncWired = true;
@@ -611,6 +681,11 @@
                         window.vttGridConfig = { ...window.vttGridConfig, ...data.config, makerActive: keepMakerActive };
                         const sel = document.getElementById('vtt-grid-type-select');
                         if (sel) sel.value = window.vttGridConfig.type;
+                        const dimSel = document.getElementById('vtt-map-dimensions-select');
+                        if (dimSel) {
+                            const dk = `${window.vttGridConfig.mapW}x${window.vttGridConfig.mapH}`;
+                            if (Array.from(dimSel.options).some(o => o.value === dk)) dimSel.value = dk;
+                        }
                         const sz = document.getElementById('vtt-grid-size-slider');
                         if (sz) sz.value = String(window.vttGridConfig.size);
                         const szVal = document.getElementById('vtt-grid-size-val');
@@ -634,7 +709,6 @@
         setTimeout(() => { mountGridAndMapMakerUI(); wireGridNetworkSync(); }, 300);
     }
 
-    // Re-render grid if user switches to the VTT tab or resizes map
     document.addEventListener('click', (e) => {
         if (e.target && e.target.getAttribute?.('data-tab') === 'rpg') {
             setTimeout(() => {
